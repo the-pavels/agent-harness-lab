@@ -1,0 +1,198 @@
+// Layer 2: the loop driven by a scripted fake model and a fake kubectl.
+// No cluster and no API key.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DEFAULT_LIMITS, type Limits } from "../../harness/budget.ts";
+import { lastToolResult, ScriptedModel, type ScriptStep } from "../../harness/fake.ts";
+import type { ExecResult, Kubectl } from "../../harness/kubectl.ts";
+import { investigate } from "../../harness/loop.ts";
+import { passthroughTools } from "../../harness/tools.ts";
+import { memoryLog } from "../../harness/transcript.ts";
+
+const POD_LIST = "NAME              READY   STATUS             RESTARTS   AGE\ncheckout-6c9-abc  0/1     ImagePullBackOff   0          40s";
+
+function fakeKubectl(handler: (args: string[]) => Partial<ExecResult> = () => ({ stdout: POD_LIST })): Kubectl & { calls: string[][] } {
+  const calls: string[][] = [];
+  return {
+    calls,
+    async run(args) {
+      calls.push(args);
+      return { argv: ["kubectl", ...args], exitCode: 0, stdout: "", stderr: "", ms: 1, timedOut: false, outputCapped: false, ...handler(args) };
+    },
+  };
+}
+
+const getPods = { name: "kubectl", input: { command: "get pods -n shop" } };
+
+const diagnosis = (callId: string, quote: string) => ({
+  status: "diagnosed",
+  category: "image_pull",
+  resource: { kind: "Deployment", namespace: "shop", name: "checkout" },
+  summary: "checkout cannot pull its image.",
+  evidence: [{ call_id: callId, quote }],
+  suggested_next_step: "Fix the image tag.",
+  checked: ["pods"],
+});
+
+const submitFromLast: ScriptStep = (req) => {
+  const last = lastToolResult(req)!;
+  return { calls: [{ name: "submit_diagnosis", input: diagnosis(last.callId, "ImagePullBackOff") }] };
+};
+
+async function run(steps: ScriptStep[], opts: { kubectl?: Kubectl; limits?: Partial<Limits>; repeatLast?: boolean } = {}) {
+  const model = new ScriptedModel("fake", steps, { repeatLast: opts.repeatLast ?? false });
+  const kubectl = opts.kubectl ?? fakeKubectl();
+  const transcript = memoryLog();
+  const audit = memoryLog();
+  const sleeps: number[] = [];
+  const result = await investigate({
+    model,
+    tools: passthroughTools(kubectl),
+    system: "test",
+    alert: "checkout in namespace shop has 0/3 ready pods",
+    limits: { ...DEFAULT_LIMITS, ...opts.limits },
+    transcript,
+    audit,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+    },
+  });
+  return { result, model, transcript: transcript.events, audit: audit.events, sleeps };
+}
+
+test("happy path: a tool call, then an accepted diagnosis citing it", async () => {
+  const { result, model, transcript, audit } = await run([{ calls: [getPods] }, submitFromLast]);
+  assert.equal(result.outcome, "submitted");
+  assert.equal(result.diagnosis.evidence[0]?.call_id, "t1");
+  // The model saw the harness's call_id on the result.
+  const seen = lastToolResult(model.requests[1]!)!;
+  assert.equal(seen.callId, "t1");
+  assert.ok(seen.content.startsWith("call_id: t1\nNAME"));
+  // The transcript stores exactly what the model received.
+  const call = transcript.find((e) => e.type === "tool_call")!;
+  assert.equal(call.content, seen.content);
+  assert.equal(call.sent_chars, seen.content.length);
+  assert.equal(call.raw_chars, POD_LIST.length);
+  assert.deepEqual(audit.map((a) => a.argv), [["get", "pods", "-n", "shop"]]);
+  assert.deepEqual(transcript.map((e) => e.type), ["run_start", "model_reply", "tool_call", "model_reply", "submit", "run_end"]);
+  assert.equal(result.stats.toolCalls, 1);
+});
+
+test("a reply with no tool call gets a nudge, and the run carries on", async () => {
+  const { result, transcript } = await run([{ text: "I think it is the image." }, { calls: [getPods] }, submitFromLast]);
+  assert.equal(result.outcome, "submitted");
+  assert.equal(transcript.filter((e) => e.type === "nudge" && e.reason === "no_tool_call").length, 1);
+});
+
+test("a model that never submits ends inconclusive at the budget, after one submit-only turn", async () => {
+  const kubectl = fakeKubectl();
+  const { result, model } = await run([{ calls: [getPods] }], { kubectl, repeatLast: true, limits: { maxToolCalls: 4 } });
+  assert.equal(result.outcome, "budget_exhausted");
+  assert.equal(result.diagnosis.status, "inconclusive");
+  assert.equal(result.diagnosis.checked.length, 4, "checked lists what ran");
+  assert.equal(kubectl.calls.length, 4, "no call past the budget ran");
+  const last = model.requests.at(-1)!;
+  assert.deepEqual(last.tools.map((t) => t.name), ["submit_diagnosis"]);
+  assert.match(JSON.stringify(last.messages.at(-1)), /budget is used up/);
+  assert.equal(result.stats.endedByBudget, true);
+});
+
+test("the reserved last turn can still submit a diagnosis", async () => {
+  const { result } = await run([{ calls: [getPods] }, { calls: [getPods] }, submitFromLast], { limits: { maxToolCalls: 2 } });
+  assert.equal(result.outcome, "submitted");
+});
+
+test("calls past the budget inside one reply are refused, and every call gets a result", async () => {
+  const kubectl = fakeKubectl();
+  const { model } = await run([{ calls: [getPods, getPods, getPods] }, submitFromLast], { kubectl, limits: { maxToolCalls: 2 } });
+  assert.equal(kubectl.calls.length, 2);
+  const toolMessage = model.requests[1]!.messages.at(-2)!;
+  assert.equal(toolMessage.role, "tool");
+  const results = toolMessage.role === "tool" ? toolMessage.results : [];
+  assert.equal(results.length, 3);
+  assert.match(results[2]!.content, /Not run: all 2 tool calls are used/);
+});
+
+test("an invalid diagnosis three times ends inconclusive, and each rejection says why", async () => {
+  const bad = { calls: [{ name: "submit_diagnosis", input: { status: "diagnosed", summary: "something broke" } }] };
+  const { result, model } = await run([{ calls: [getPods] }, bad, bad, bad]);
+  assert.equal(result.outcome, "submit_retries_exhausted");
+  assert.equal(result.diagnosis.status, "inconclusive");
+  assert.equal(result.stats.rejectedSubmits, 3);
+  const feedback = lastToolResult(model.requests[3]!)!.content;
+  assert.match(feedback, /The diagnosis was rejected/);
+  assert.match(feedback, /category/);
+  assert.match(feedback, /1 attempt left/);
+});
+
+test("a diagnosis that breaks a rule the schema can't express is rejected too", async () => {
+  const noFault = { calls: [{ name: "submit_diagnosis", input: { ...diagnosis("t1", "x"), status: "no_fault_found", resource: null } }] };
+  const { result, transcript } = await run([{ calls: [getPods] }, noFault, submitFromLast]);
+  assert.equal(result.outcome, "submitted");
+  const rejected = transcript.find((e) => e.type === "submit" && e.accepted === false)!;
+  assert.match(JSON.stringify(rejected.problems), /category: must be null/);
+});
+
+test("a failing or timed-out kubectl call is an error result, and the loop continues", async () => {
+  const kubectl = fakeKubectl((args) =>
+    args[0] === "logs"
+      ? { exitCode: null, timedOut: true }
+      : args[0] === "describe"
+        ? { exitCode: 1, stderr: 'Error from server (NotFound): pods "x" not found' }
+        : { stdout: POD_LIST },
+  );
+  const steps: ScriptStep[] = [
+    { calls: [{ name: "kubectl", input: { command: "describe pod x -n shop" } }] },
+    { calls: [{ name: "kubectl", input: { command: "logs x -n shop" } }] },
+    { calls: [getPods] },
+    submitFromLast,
+  ];
+  const { result, model, transcript } = await run(steps, { kubectl });
+  assert.equal(result.outcome, "submitted");
+  assert.match(lastToolResult(model.requests[1]!)!.content, /NotFound[\s\S]*\[exit code 1\]/);
+  assert.match(lastToolResult(model.requests[2]!)!.content, /timed out/);
+  assert.deepEqual(transcript.filter((e) => e.type === "tool_call").map((e) => e.is_error), [true, true, false]);
+});
+
+test("a bad tool input or an unknown tool is an error result, not a crash", async () => {
+  const steps: ScriptStep[] = [
+    { calls: [{ name: "kubectl", input: { cmd: "get pods" } }] },
+    { calls: [{ name: "shell", input: { command: "ls" } }] },
+    { calls: [{ name: "kubectl", input: { command: "get pods -l 'oops" } }] },
+    { calls: [getPods] },
+    submitFromLast,
+  ];
+  const kubectl = fakeKubectl();
+  const { result, model } = await run(steps, { kubectl });
+  assert.equal(result.outcome, "submitted");
+  assert.equal(result.stats.invalidCalls, 3);
+  assert.match(lastToolResult(model.requests[2]!)!.content, /no tool called "shell"/);
+  assert.equal(kubectl.calls.length, 1);
+});
+
+test("model API errors are retried with backoff", async () => {
+  const { result, sleeps, transcript } = await run([{ fail: "529 overloaded" }, { fail: "529 overloaded" }, { calls: [getPods] }, submitFromLast]);
+  assert.equal(result.outcome, "submitted");
+  assert.deepEqual(sleeps, [2000, 4000]);
+  assert.equal(transcript.filter((e) => e.type === "model_error").length, 2);
+});
+
+test("a model API that keeps failing ends the run cleanly as a model error", async () => {
+  const { result, sleeps } = await run([{ fail: "529 overloaded" }], { repeatLast: true });
+  assert.equal(result.outcome, "model_error");
+  assert.equal(result.diagnosis.status, "inconclusive");
+  assert.match(result.diagnosis.summary, /model API failed: 529 overloaded/);
+  assert.equal(sleeps.length, 2);
+});
+
+test("a non-retryable model error stops at once", async () => {
+  const { result, sleeps } = await run([{ fail: "400 invalid request", retryable: false }]);
+  assert.equal(result.outcome, "model_error");
+  assert.deepEqual(sleeps, []);
+});
+
+test("a model that only talks hits the turn limit, not an endless loop", async () => {
+  const { result } = await run([{ text: "Hmm." }], { repeatLast: true, limits: { maxModelTurns: 5 } });
+  assert.equal(result.outcome, "budget_exhausted");
+  assert.equal(result.stats.modelTurns, 6, "five turns plus the reserved last one");
+});

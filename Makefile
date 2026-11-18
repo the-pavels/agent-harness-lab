@@ -7,6 +7,8 @@
 # Nothing here reads or writes ~/.kube/config.
 #
 #   make demo       cluster + shop + topology page at http://127.0.0.1:8090
+#   make check      type-check the harness and run its tests (no cluster needed)
+#   make eval SCENARIO=01-bad-image MODEL=fake:01-bad-image
 
 K3S_VERSION := v1.36.4
 K3S_IMAGE   := rancher/k3s:$(K3S_VERSION)-k3s1
@@ -32,7 +34,7 @@ export KUBECONFIG := $(ADMIN_KUBECONFIG)
 export KUBECTL
 export INVESTIGATOR_KUBECONFIG
 
-.PHONY: demo cluster cluster-delete reset-shop break runner investigator-kubeconfig verify-cluster images app viz
+.PHONY: demo cluster cluster-delete reset-shop break runner investigator-kubeconfig verify-cluster images app viz check eval
 
 demo: cluster app viz
 
@@ -128,3 +130,22 @@ viz: images
 	$(KUBECTL) apply -f viz/k8s/viz.yaml
 	$(KUBECTL) -n viz rollout status deployment/viz --timeout=120s
 	@echo "topology page: http://127.0.0.1:$(VIZ_PORT)"
+
+# The harness (TypeScript). Node runs the .ts files directly; tsc only checks types.
+node_modules: package.json package-lock.json
+	npm ci
+	touch node_modules
+
+check: node_modules
+	node_modules/.bin/tsc -p .
+	node --test 'tests/**/*.test.ts'
+
+# Set up a scenario, run the harness TRIALS times, grade each run.
+# Results go to runs/. EVAL_FLAGS=--no-setup reuses the cluster as it is.
+VARIANT ?= A
+MODEL   ?= fake:$(SCENARIO)
+TRIALS  ?= 1
+EVAL_FLAGS ?=
+eval: node_modules $(KUBECTL)
+	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=A] [MODEL=fake:<script>] [TRIALS=1]"; exit 1; }
+	node evals/run.ts --scenario $(SCENARIO) --variant $(VARIANT) --model $(MODEL) --trials $(TRIALS) $(EVAL_FLAGS)

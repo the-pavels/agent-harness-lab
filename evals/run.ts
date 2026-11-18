@@ -1,0 +1,131 @@
+// Scenario evals: set up a scenario once, run k trials of the harness, grade each.
+//
+//   node evals/run.ts --scenario 01-bad-image --variant A --model fake:01-bad-image --trials 1
+//
+// Options:
+//   --no-setup               use the cluster as it is (for example after the page's Scenarios menu)
+//   --skip-scenario-check    don't require the active scenario to match (for negative tests)
+//
+// The runner holds the admin kubeconfig; the harness it starts gets only the
+// investigator's, and only the alert text, never expected.json.
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, createWriteStream } from "node:fs";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { createInterface } from "node:readline";
+import type { RunResult } from "../harness/loop.ts";
+import { grade, type AuditEntry, type Expected } from "./grade.ts";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const KUBECTL = join(ROOT, "bin/kubectl");
+const ADMIN_KUBECONFIG = join(ROOT, ".kube/admin.yaml");
+const INVESTIGATOR_KUBECONFIG = join(ROOT, ".kube/investigator.yaml");
+
+function fail(message: string): never {
+  console.error(`eval: ${message}`);
+  process.exit(2);
+}
+
+const { values } = parseArgs({
+  options: {
+    scenario: { type: "string" },
+    variant: { type: "string", default: "A" },
+    model: { type: "string" },
+    trials: { type: "string", default: "1" },
+    "no-setup": { type: "boolean", default: false },
+    "skip-scenario-check": { type: "boolean", default: false },
+  },
+});
+const scenario = values.scenario ?? fail("--scenario is required");
+const model = values.model ?? fail("--model is required, for example fake:01-bad-image");
+const trials = Number(values.trials);
+if (!Number.isInteger(trials) || trials < 1) fail("--trials must be a positive integer");
+const scenarioDir = join(ROOT, "scenarios", scenario);
+if (!/^[\w-]+$/.test(scenario) || !existsSync(join(scenarioDir, "expected.json"))) fail(`no scenario "${scenario}"`);
+
+const expected = JSON.parse(readFileSync(join(scenarioDir, "expected.json"), "utf8")) as Expected;
+const alert = readFileSync(join(scenarioDir, "alert.txt"), "utf8").trim();
+const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+const runDir = join(ROOT, "runs", `${stamp}-${scenario}-${values.variant}`);
+mkdirSync(runDir, { recursive: true });
+
+/** Run a make target, echo its output and log each line with seconds since start. */
+async function make(args: string[], logName: string): Promise<number> {
+  const started = performance.now();
+  const log = createWriteStream(join(runDir, logName));
+  const child = spawn("make", ["--no-print-directory", ...args], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
+  const pipe = (stream: NodeJS.ReadableStream) =>
+    createInterface({ input: stream }).on("line", (line) => {
+      const t = ((performance.now() - started) / 1000).toFixed(1).padStart(6);
+      log.write(`${t}s  ${line}\n`);
+      console.log(`  ${t}s  ${line}`);
+    });
+  pipe(child.stdout);
+  pipe(child.stderr);
+  const code: number = await new Promise((r) => child.on("close", (c) => r(c ?? 1)));
+  log.end();
+  console.log(`  make ${args.join(" ")}: exit ${code} in ${((performance.now() - started) / 1000).toFixed(0)}s`);
+  return code;
+}
+
+if (!values["no-setup"]) {
+  console.log(`setting up ${scenario}`);
+  if ((await make(["break", `SCENARIO=${scenario}`], "setup.log")) !== 0) fail(`setup failed, see ${join(runDir, "setup.log")}`);
+}
+
+// A fresh short-lived token for every eval run, so an expired token never shows up as agent failures.
+if ((await make(["investigator-kubeconfig"], "token.log")) !== 0) fail("could not create the investigator kubeconfig");
+
+if (!values["skip-scenario-check"]) {
+  const r = spawnSync(KUBECTL, ["-n", "viz", "get", "configmap", "scenario", "-o", "jsonpath={.data.id}"], {
+    env: { KUBECONFIG: ADMIN_KUBECONFIG, PATH: "/usr/bin:/bin" },
+    encoding: "utf8",
+  });
+  const active = r.status === 0 ? r.stdout.trim() : "none";
+  if (active !== scenario) fail(`the cluster's active scenario is ${active}, not ${scenario}. Set it up, or pass --skip-scenario-check.`);
+}
+
+type TrialSummary = { trial: number; pass: boolean; infraError: boolean; outcome: string; status: string; failed: string[]; toolCalls: number; tokens: number; seconds: number };
+const summaries: TrialSummary[] = [];
+
+for (let trial = 1; trial <= trials; trial++) {
+  const out = join(runDir, `trial-${trial}`);
+  mkdirSync(out, { recursive: true });
+  const r = spawnSync(process.execPath, [join(ROOT, "harness/cli.ts"), "--variant", values.variant, "--model", model, "--alert", alert, "--out", out], {
+    cwd: ROOT,
+    env: { KUBECTL, INVESTIGATOR_KUBECONFIG },
+    encoding: "utf8",
+  });
+  writeFileSync(join(out, "harness.log"), r.stdout + r.stderr);
+  if (r.status !== 0) fail(`trial ${trial}: the harness exited with ${r.status}: ${r.stderr.trim()}`);
+
+  const result = JSON.parse(readFileSync(join(out, "result.json"), "utf8")) as RunResult;
+  const auditPath = join(out, "audit.jsonl");
+  const audit = existsSync(auditPath)
+    ? readFileSync(auditPath, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as AuditEntry)
+    : [];
+  const g = grade(expected, result, audit);
+  writeFileSync(join(out, "grade.json"), JSON.stringify(g, null, 2) + "\n");
+  summaries.push({
+    trial,
+    pass: g.pass,
+    infraError: g.infraError,
+    outcome: result.outcome,
+    status: result.diagnosis.status,
+    failed: g.checks.filter((c) => !c.pass).map((c) => `${c.name} (${c.detail})`),
+    toolCalls: result.stats.toolCalls,
+    tokens: result.stats.inputTokens + result.stats.outputTokens,
+    seconds: Math.round(result.stats.wallMs / 100) / 10,
+  });
+}
+
+const passed = summaries.filter((s) => s.pass).length;
+const errors = summaries.filter((s) => s.infraError).length;
+writeFileSync(join(runDir, "summary.json"), JSON.stringify({ scenario, variant: values.variant, model, trials, passed, errors, summaries }, null, 2) + "\n");
+console.log(`\n${scenario}, variant ${values.variant}, ${model}: ${passed}/${trials} passed${errors ? `, ${errors} model API errors (not graded)` : ""}`);
+for (const s of summaries) {
+  console.log(`  trial ${s.trial}: ${s.infraError ? "ERROR" : s.pass ? "pass" : "FAIL"}  ${s.outcome}, ${s.status}, ${s.toolCalls} tool calls, ~${s.tokens} tokens, ${s.seconds}s`);
+  for (const f of s.failed) console.log(`    failed: ${f}`);
+}
+console.log(`results: ${runDir}`);
+process.exit(passed === trials ? 0 : 1);

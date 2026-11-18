@@ -1,0 +1,77 @@
+// One investigation: alert in, diagnosis and logs out.
+//
+//   node harness/cli.ts --variant A --model fake:01-bad-image --alert "..." --out runs/x
+//
+// Environment: KUBECTL (absolute path to kubectl) and INVESTIGATOR_KUBECONFIG.
+// Nothing else is read, so the eval runner can start this with a bare
+// environment, and later inside a container that holds only these two files.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { DEFAULT_LIMITS } from "./budget.ts";
+import { FAKE_SCRIPTS, ScriptedModel } from "./fake.ts";
+import { realKubectl, type Kubectl } from "./kubectl.ts";
+import { investigate } from "./loop.ts";
+import type { Model } from "./model.ts";
+import { systemPrompt } from "./prompt.ts";
+import { passthroughTools, type ToolSet } from "./tools.ts";
+import { jsonlFile } from "./transcript.ts";
+
+function fail(message: string): never {
+  console.error(`harness: ${message}`);
+  process.exit(2);
+}
+
+const { values } = parseArgs({
+  options: {
+    variant: { type: "string", default: "A" },
+    model: { type: "string" },
+    alert: { type: "string" },
+    out: { type: "string" },
+  },
+});
+if (!values.model || !values.alert || !values.out) fail("usage: cli.ts --variant A --model fake:<script> --alert <text> --out <dir>");
+
+const kubectlPath = process.env.KUBECTL;
+const kubeconfig = process.env.INVESTIGATOR_KUBECONFIG;
+if (!kubectlPath || !kubeconfig) fail("KUBECTL and INVESTIGATOR_KUBECONFIG must be set");
+
+function makeModel(spec: string): Model {
+  const [kind, name = ""] = spec.split(":", 2);
+  if (kind === "fake") {
+    const script = FAKE_SCRIPTS[name];
+    if (!script) fail(`no fake script called "${name}". Known: ${Object.keys(FAKE_SCRIPTS).join(", ")}`);
+    return new ScriptedModel(spec, script);
+  }
+  // Real models arrive with the container that isolates variant A's passthrough.
+  return fail(`unknown model "${spec}". Only the scripted fake exists so far (fake:<script>).`);
+}
+
+function makeTools(variant: string, kubectl: Kubectl): ToolSet {
+  if (variant === "A") return passthroughTools(kubectl);
+  return fail(`unknown variant "${variant}". Only A exists so far.`);
+}
+
+const kubectl = realKubectl({ kubectl: kubectlPath, kubeconfig });
+
+// Refuse to start with a credential that can write or read Secrets: the
+// read-only ServiceAccount is the second wall, and it has to actually be there.
+for (const probe of [["delete", "pods"], ["get", "secrets"], ["create", "pods"]]) {
+  const r = await kubectl.run(["auth", "can-i", ...probe, "-n", "shop"]);
+  if (r.stdout.trim() !== "no") {
+    fail(`refusing to run: the credential answers "${(r.stdout + r.stderr).trim()}" to "can-i ${probe.join(" ")} -n shop". Use the read-only investigator kubeconfig.`);
+  }
+}
+
+mkdirSync(values.out, { recursive: true });
+const result = await investigate({
+  model: makeModel(values.model),
+  tools: makeTools(values.variant, kubectl),
+  system: systemPrompt(DEFAULT_LIMITS),
+  alert: values.alert,
+  limits: DEFAULT_LIMITS,
+  transcript: jsonlFile(join(values.out, "transcript.jsonl")),
+  audit: jsonlFile(join(values.out, "audit.jsonl")),
+});
+writeFileSync(join(values.out, "result.json"), JSON.stringify(result, null, 2) + "\n");
+console.log(JSON.stringify({ outcome: result.outcome, status: result.diagnosis.status, category: result.diagnosis.category }));
