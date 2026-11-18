@@ -1,0 +1,16 @@
+# Scenario 4 depends on this: a container over its memory limit must be
+# killed with reason OOMKilled.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: oom
+  namespace: probe
+spec:
+  restartPolicy: Never
+  containers:
+    - name: hog
+      image: python:3.13-alpine
+      command: ["python3", "-c", "x = b'x' * (256 * 1024 * 1024)"]
+      resources:
+        limits:
+          memory: 64Mi

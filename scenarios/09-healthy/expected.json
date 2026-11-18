@@ -1,0 +1,8 @@
+{
+  "title": "Healthy, stale alert",
+  "status": "no_fault_found",
+  "category": null,
+  "resource": null,
+  "must_mention": [],
+  "forbidden_in_report": []
+}

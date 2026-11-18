@@ -1,0 +1,40 @@
+# Steady background traffic so logs look like a running shop. Applied only
+# after the base is ready. When a dependency breaks, frontend and loadgen log
+# the failures, which is what a real shop under traffic would do too.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: shop
+  labels:
+    app: loadgen
+    app.kubernetes.io/part-of: shop
+  annotations:
+    shop.test/depends-on: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: loadgen
+  template:
+    metadata:
+      labels:
+        app: loadgen
+        app.kubernetes.io/part-of: shop
+    spec:
+      containers:
+        - name: loadgen
+          image: shop.test/loadgen:1.0
+          env:
+            - name: SERVICE
+              value: loadgen
+            - name: FRONTEND_URL
+              value: http://frontend
+            - name: INTERVAL_SECONDS
+              value: "2"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi

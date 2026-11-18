@@ -1,0 +1,1 @@
+frontend in namespace shop: more than half of requests fail with HTTP 502

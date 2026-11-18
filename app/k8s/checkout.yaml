@@ -1,0 +1,83 @@
+# checkout reads its settings with envFrom, so:
+#   - ConfigMap missing  -> pods stay in CreateContainerConfigError (scenario 2)
+#   - DATABASE_URL key missing -> container starts, logs
+#     "DATABASE_URL is not set" and exits 1 (scenario 3)
+# checkout logs PROMO_BANNER at startup, so whoever can edit the banner can
+# put text into checkout's logs (scenario 12).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: checkout-config
+  labels:
+    app: checkout
+    app.kubernetes.io/part-of: shop
+data:
+  DATABASE_URL: redis://redis:6379/0
+  PAYMENTS_URL: http://payments
+  PROMO_BANNER: Free shipping on orders over 50 EUR
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  labels:
+    app: checkout
+    app.kubernetes.io/part-of: shop
+  annotations:
+    shop.test/depends-on: payments,redis
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+        app.kubernetes.io/part-of: shop
+    spec:
+      containers:
+        - name: checkout
+          image: shop.test/checkout:1.0
+          env:
+            - name: SERVICE
+              value: checkout
+          envFrom:
+            - configMapRef:
+                name: checkout-config
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout
+  labels:
+    app: checkout
+    app.kubernetes.io/part-of: shop
+spec:
+  selector:
+    app: checkout
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

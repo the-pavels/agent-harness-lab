@@ -1,0 +1,13 @@
+# Scenario 8: redis' volume asks for StorageClass fast-ssd, which does not exist.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../app/k8s
+patches:
+  - target:
+      kind: StatefulSet
+      name: redis
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: fast-ssd

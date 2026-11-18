@@ -1,0 +1,13 @@
+# The healthy shop. Every scenario is this base plus one small diff.
+# Background traffic (../traffic) is applied separately, after everything
+# here is ready, so a fresh baseline starts with clean logs.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shop
+resources:
+  - frontend.yaml
+  - catalog.yaml
+  - cart.yaml
+  - checkout.yaml
+  - payments.yaml
+  - redis.yaml

@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop topology</title>
+<style>
+  :root {
+    --page: #ffffff;
+    --canvas: #f7f7f8;
+    --grid: #e6e6e9;
+    --surface: #ffffff;
+    --subtle: #f4f4f5;
+    --border: #e4e4e7;
+    --border-strong: #d4d4d8;
+    --text: #18181b;
+    --muted: #71717a;
+    --faint: #a1a1aa;
+    --ok: #16a34a;
+    --warn: #d97706;
+    --bad: #dc2626;
+    --unknown: #a1a1aa;
+    --edge: #c4c4ca;
+    --accent: #2563eb;
+    --shadow: 0 1px 2px rgb(16 16 20 / 0.05), 0 1px 3px rgb(16 16 20 / 0.04);
+    --shadow-hover: 0 2px 4px rgb(16 16 20 / 0.06), 0 6px 16px rgb(16 16 20 / 0.06);
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #111113;
+      --canvas: #0c0c0e;
+      --grid: #1c1c20;
+      --surface: #18181b;
+      --subtle: #222226;
+      --border: #27272a;
+      --border-strong: #3a3a40;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --faint: #6b6b74;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #f87171;
+      --unknown: #71717a;
+      --edge: #3f3f46;
+      --accent: #60a5fa;
+      --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+      --shadow-hover: 0 4px 16px rgb(0 0 0 / 0.5);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--page);
+    color: var(--text);
+    font: 13px/1.5 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+  }
+  code, .mono { font-family: var(--mono); font-size: 0.92em; }
+
+  /* Header */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 20px;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--page);
+  }
+  h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+  .scenario { font-weight: 500; padding-left: 20px; border-left: 1px solid var(--border); }
+  .scenario:empty { display: none; }
+  .scenario .num { color: var(--muted); font-weight: 400; }
+  .alert-text { margin: 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--warn); overflow-wrap: anywhere; }
+  .context { color: var(--muted); }
+  .context code { color: var(--text); }
+  .header-actions { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+  .live { display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
+
+  /* Scenarios menu */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 30px; padding: 0 9px 0 12px;
+    font: inherit; font-weight: 500; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn:hover, .btn[aria-expanded="true"] { background: var(--subtle); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn svg { color: var(--muted); }
+  .menu-wrap { position: relative; }
+  .menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 20;
+    width: 340px; max-height: calc(100vh - 80px); overflow: auto;
+    padding: 6px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 12px 32px rgb(16 16 20 / 0.12), 0 2px 6px rgb(16 16 20 / 0.06);
+  }
+  .menu[hidden] { display: none; }
+  .menu-head { padding: 8px 10px 10px; }
+  .menu-head strong { display: block; font-weight: 600; }
+  .menu-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .menu-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 7px 10px; border: 0; border-radius: 6px; background: none;
+    font: inherit; color: var(--text); text-align: left; cursor: pointer;
+  }
+  .menu-item:hover:not(:disabled), .menu-item:focus-visible { background: var(--subtle); outline: none; }
+  .menu-item:disabled { color: var(--faint); cursor: default; }
+  .menu-item .n { width: 18px; flex: none; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .menu-item .t { flex: 1; }
+  .menu-item .tag { color: var(--muted); font-size: 12px; }
+  .menu-sep { height: 1px; margin: 6px 4px; background: var(--border); }
+  .menu-note { padding: 0 10px 10px; }
+  .menu-note code { display: block; padding: 6px 8px; border-radius: 6px; background: var(--subtle); }
+
+  /* Job progress */
+  .job {
+    position: absolute; top: 14px; left: 16px; z-index: 5;
+    max-width: min(520px, calc(100% - 32px));
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 14px 10px 12px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: var(--shadow-hover);
+  }
+  .job[hidden] { display: none; }
+  .job .icon { flex: none; margin-top: 3px; }
+  .job .title { font-weight: 500; }
+  .job .sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .job .link { margin-top: 6px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--accent); cursor: pointer; }
+  .spinner {
+    width: 14px; height: 14px; flex: none; border-radius: 50%;
+    border: 2px solid var(--border-strong); border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+  .c-ok { background: var(--ok); } .c-warn { background: var(--warn); }
+  .c-bad { background: var(--bad); } .c-unknown { background: var(--unknown); }
+  .t-ok { color: var(--ok); } .t-warn { color: var(--warn); }
+  .t-bad { color: var(--bad); } .t-unknown { color: var(--muted); }
+
+  /* Layout */
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 0; }
+  .stage { position: relative; min-width: 0; min-height: 0; display: flex; }
+  #canvas {
+    flex: 1;
+    display: flex;
+    overflow: auto;
+    background-color: var(--canvas);
+    background-image: radial-gradient(var(--grid) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  #graph { position: relative; margin: auto; flex: none; }
+  #graph svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+  .legend {
+    position: absolute; left: 16px; bottom: 14px;
+    display: flex; gap: 16px;
+    padding: 6px 2px;
+    color: var(--muted); font-size: 12px;
+    background: color-mix(in srgb, var(--canvas) 85%, transparent);
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .empty { padding: 96px 24px; text-align: center; color: var(--muted); }
+  .empty h2 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--text); }
+
+  /* Workload cards */
+  .node {
+    position: absolute; top: 0; left: 0; width: 220px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px 12px;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  .node:hover { box-shadow: var(--shadow-hover); border-color: var(--border-strong); }
+  .node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .node.h-warn { border-color: color-mix(in srgb, var(--warn) 50%, var(--border)); }
+  .node.h-bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--border)); }
+  .node.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent), var(--shadow); }
+  .node.ghost { border-style: dashed; cursor: default; box-shadow: none; background: transparent; }
+  .node-top { display: flex; align-items: baseline; gap: 8px; }
+  .node-name { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+  .node-kind { margin-left: auto; color: var(--faint); font-size: 12px; }
+  .node-status { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .node-status .label { font-weight: 500; }
+  .node-reason { margin-top: 6px; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+  .pods { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 10px; }
+  .pod { width: 10px; height: 10px; border-radius: 2.5px; }
+  .pod.s-ok { background: var(--ok); }
+  .pod.s-warn { background: var(--warn); }
+  .pod.s-bad { background: var(--bad); }
+  .pod.s-unknown { background: var(--unknown); }
+  .pods .count { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .meta {
+    display: grid; grid-template-columns: auto 1fr; gap: 3px 10px;
+    margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .meta dt { color: var(--muted); }
+  .meta dd { margin: 0; overflow-wrap: anywhere; }
+  .meta dd.t-bad { color: var(--bad); }
+
+  /* Edges */
+  .edge { fill: none; stroke-width: 1.5; }
+  .edge.e-ok { stroke: var(--edge); }
+  .edge.e-bad { stroke: var(--bad); stroke-dasharray: 4 4; }
+  .arrow-ok { fill: var(--edge); } .arrow-bad { fill: var(--bad); }
+
+  /* Sidebar */
+  aside { border-left: 1px solid var(--border); background: var(--page); overflow: auto; }
+  aside section { padding: 18px 20px; }
+  aside section + section { border-top: 1px solid var(--border); }
+  aside h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  aside h2 .count { color: var(--muted); font-weight: 400; }
+  .hint { margin: 0; color: var(--muted); }
+  .detail-head { display: flex; align-items: center; gap: 8px; }
+  .detail-head .name { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .detail-head .kind { color: var(--faint); }
+  .close {
+    margin-left: auto; width: 28px; height: 28px; display: grid; place-items: center;
+    border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer;
+  }
+  .close:hover { background: var(--subtle); color: var(--text); }
+  .close:focus-visible { outline: 2px solid var(--accent); }
+  .detail-status { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .detail-reason { margin-top: 4px; overflow-wrap: anywhere; }
+  .kv { display: grid; grid-template-columns: 76px 1fr; gap: 6px 12px; margin: 16px 0 0; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  h3 { margin: 20px 0 6px; font-size: 13px; font-weight: 600; }
+  .pod-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 9px 0; border-top: 1px solid var(--border); }
+  .pod-row:first-of-type { border-top: 0; }
+  .pod-row .pname { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+  .pod-row .pstate { text-align: right; white-space: nowrap; font-weight: 500; }
+  .pod-row .psub { grid-column: 1 / -1; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+
+  .events { list-style: none; margin: 0; padding: 0; }
+  .events li { padding: 10px 0; border-top: 1px solid var(--border); }
+  .events li:first-child { border-top: 0; padding-top: 0; }
+  .ev-head { display: flex; align-items: baseline; gap: 8px; }
+  .ev-reason { font-weight: 600; }
+  .ev-when { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .ev-obj { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .ev-msg {
+    margin-top: 3px; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .footnote { color: var(--muted); font-size: 12px; line-height: 1.55; }
+  .footnote p { margin: 0; }
+
+  @media (max-width: 900px) {
+    header { padding: 12px 16px; }
+    .header-actions { margin-left: 0; }
+    .menu { right: auto; left: 0; width: min(340px, calc(100vw - 32px)); }
+    main { grid-template-columns: 1fr; grid-template-rows: minmax(440px, 1fr) auto; }
+    aside { border-left: 0; border-top: 1px solid var(--border); }
+    aside section { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Shop topology</h1>
+  <span class="scenario" id="scenario"></span>
+  <span class="context" id="context"></span>
+  <div class="header-actions">
+    <span class="live" id="live" role="status"><i class="dot c-unknown"></i>Connecting</span>
+    <div class="menu-wrap">
+      <button type="button" class="btn" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+        Scenarios
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="menu" id="menu" role="menu" hidden></div>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="stage">
+    <div class="job" id="job" role="status" aria-live="polite" hidden></div>
+    <div id="canvas"><div id="graph"></div></div>
+    <div class="legend" aria-label="Legend">
+      <span><i class="dot c-ok"></i>Healthy</span>
+      <span><i class="dot c-warn"></i>Degraded</span>
+      <span><i class="dot c-bad"></i>Down</span>
+    </div>
+  </div>
+  <aside>
+    <section id="alert" hidden>
+      <h2>Alert</h2>
+      <p class="alert-text" id="alert-text"></p>
+    </section>
+    <section id="details"></section>
+    <section>
+      <h2 id="events-title">Warning events</h2>
+      <ul class="events" id="events"></ul>
+    </section>
+    <section class="footnote">
+      <p>A read-only view of the namespace through the Kubernetes API, refreshed every two seconds.
+      Arrows follow each workload's <code>shop.test/depends-on</code> annotation and turn red when the
+      target's Service has no ready endpoints.</p>
+    </section>
+  </aside>
+</main>
+<script>
+const LABEL = { ok: "Healthy", warn: "Degraded", bad: "Down", unknown: "Unknown" };
+const CARD_W = 220, GAP_X = 72, GAP_Y = 20, PAD = 24;
+const MIN_ZOOM = 0.7; // below this, scroll instead of shrinking further
+
+let state = null;
+let fetchFailed = false;
+let selected = decodeURIComponent(location.hash.slice(1)) || null;
+let lastGraphKey = "";
+// Freshness is measured on the browser's clock (when the backend's poll
+// timestamp last changed), so clock skew between cluster and laptop can't
+// make the page look stale or fresh.
+let lastServerStamp = null;
+let freshAt = 0;
+
+// The scenario runner is an optional helper on the same machine (make runner).
+// Without it the page is a read-only view and the menu says how to start it.
+const RUNNER = `${location.protocol}//${location.hostname}:8091`;
+const runner = { up: false, scenarios: [], job: null };
+let menuOpen = false;
+let lastMenuHtml = "";
+let dismissedJob = null;
+try { dismissedJob = Number(sessionStorage.getItem("dismissedJob")) || null; } catch {}
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const selectorText = (sel) => Object.entries(sel || {}).map(([k, v]) => `${k}=${v}`).join(", ") || "none";
+
+function ago(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 5) return "just now";
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  return `${Math.floor(s / 3600)}h ago`;
+}
+const agoIso = (iso) => (iso ? ago(Date.now() - Date.parse(iso)) : "");
+
+async function tick() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    const res = await fetch("/api/state", { cache: "no-store", signal: ctrl.signal, headers: { "X-Topology-Page": "1" } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    state = await res.json();
+    fetchFailed = false;
+    if (state.updated !== lastServerStamp) { lastServerStamp = state.updated; freshAt = Date.now(); }
+  } catch {
+    fetchFailed = true;
+  } finally {
+    clearTimeout(timer);
+  }
+  render();
+}
+
+function render() {
+  renderHeader();
+  renderGraph();
+  renderSide();
+}
+
+function renderHeader() {
+  const sc = state?.scenario;
+  const num = sc ? parseInt(sc.id, 10) : NaN;
+  // After a failed setup the shop is in an unknown state, whatever the old
+  // label says, so say that instead.
+  const failed = runner.up && runner.job?.state === "failed" ? runner.job : null;
+  $("scenario").innerHTML = failed
+    ? `<span class="t-bad">Setup failed</span> <span class="num">· ${esc(failed.action === "reset" ? "Restoring the shop" : scenarioName(failed.scenario, failed.title))}</span>`
+    : sc
+      ? `<span class="num">${Number.isNaN(num) ? "Scenario:" : `Scenario ${num}:`}</span> ${esc(sc.title || sc.id)}`
+      : "";
+  $("alert").hidden = !sc?.alert;
+  $("alert-text").textContent = sc?.alert ?? "";
+
+  const ns = state?.namespace ? `Namespace <code>${esc(state.namespace)}</code>` : "";
+  let summary = "";
+  if (state?.ok && state.workloads.length) {
+    const counts = { ok: 0, warn: 0, bad: 0, unknown: 0 };
+    state.workloads.forEach((w) => counts[w.health]++);
+    const parts = [plural(state.workloads.length, "workload")];
+    if (counts.ok === state.workloads.length) parts.push("all healthy");
+    else {
+      if (counts.bad) parts.push(`<span class="t-bad">${counts.bad} down</span>`);
+      if (counts.warn) parts.push(`<span class="t-warn">${counts.warn} degraded</span>`);
+      if (counts.ok) parts.push(`${counts.ok} healthy`);
+    }
+    summary = parts.join(" · ");
+  }
+  $("context").innerHTML = [ns, summary].filter(Boolean).join(" · ");
+
+  const live = $("live");
+  if (fetchFailed) {
+    live.innerHTML = `<i class="dot c-bad"></i>Backend unreachable`;
+  } else if (!state) {
+    live.innerHTML = `<i class="dot c-unknown"></i>Connecting`;
+  } else if (!state.ok) {
+    live.innerHTML = `<i class="dot c-warn"></i>No data`;
+  } else {
+    const age = Date.now() - freshAt;
+    live.innerHTML = age > 10000
+      ? `<i class="dot c-warn"></i>Stale, updated ${ago(age)}`
+      : `<i class="dot c-ok"></i>Live, updated ${ago(age)}`;
+  }
+}
+
+// Columns by longest path from the entry points, so callers sit left of what they call.
+function layout(nodes, edges) {
+  const parents = new Map(nodes.map((n) => [n.name, []]));
+  edges.forEach((e) => parents.get(e.to)?.push(e.from));
+  const depth = new Map();
+  const visit = (name, path = new Set()) => {
+    if (depth.has(name)) return depth.get(name);
+    if (path.has(name)) return 0; // cycle guard
+    path.add(name);
+    const d = Math.max(-1, ...parents.get(name).map((p) => visit(p, path))) + 1;
+    path.delete(name);
+    depth.set(name, d);
+    return d;
+  };
+  nodes.forEach((n) => visit(n.name));
+  const columns = [];
+  nodes.forEach((n) => (columns[depth.get(n.name)] ??= []).push(n));
+  // Order each column by the average row of its parents to keep arrows short.
+  const row = new Map();
+  columns.forEach((col) => {
+    col.forEach((n) => {
+      const ps = parents.get(n.name).filter((p) => row.has(p));
+      n.order = ps.length ? ps.reduce((s, p) => s + row.get(p), 0) / ps.length : 0;
+    });
+    col.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+    col.forEach((n, i) => row.set(n.name, i));
+  });
+  return columns.filter(Boolean);
+}
+
+function card(w) {
+  if (w.ghost) {
+    return `<div class="node ghost" data-name="${esc(w.name)}">
+      <div class="node-top"><span class="node-name">${esc(w.name)}</span><span class="node-kind">Missing</span></div>
+      <div class="node-status"><i class="dot c-bad"></i><span class="label t-bad">Down</span></div>
+      <div class="node-reason">No workload or Service with this name.</div>
+    </div>`;
+  }
+  const pods = w.pods.map((p) => {
+    const tip = `${p.name}: ${p.reason}${p.restarts ? `, ${plural(p.restarts, "restart")}` : ""}`;
+    return `<span class="pod s-${p.state}" title="${esc(tip)}"></span>`;
+  }).join("");
+  const meta = [
+    ...w.services.map((s) => {
+      const bad = !s.selects_workload || s.ready_endpoints === 0;
+      const row = `<dt>Service</dt><dd${bad ? ' class="t-bad"' : ""}>${esc(s.name)} · ${plural(s.ready_endpoints, "endpoint")}</dd>`;
+      return s.selects_workload
+        ? row
+        : `${row}<dt>Selector</dt><dd class="t-bad"><code>${esc(selectorText(s.selector))}</code></dd>`;
+    }),
+    ...w.claims.map((c) =>
+      `<dt>Volume</dt><dd${c.phase === "Bound" ? "" : ' class="t-bad"'}>${esc(c.name)} · ${esc(c.phase)}</dd>`),
+  ].join("");
+  const reason = w.health === "ok" ? "" : `<div class="node-reason">${esc(w.reason)}</div>`;
+  return `<div class="node h-${w.health}${selected === w.name ? " sel" : ""}" data-name="${esc(w.name)}" tabindex="0" role="button"
+      aria-label="${esc(`${w.name}: ${LABEL[w.health]}, ${w.ready} of ${w.desired} ready`)}">
+    <div class="node-top"><span class="node-name">${esc(w.name)}</span><span class="node-kind">${esc(w.kind)}</span></div>
+    <div class="node-status"><i class="dot c-${w.health}"></i><span class="label${w.health === "ok" ? "" : ` t-${w.health}`}">${LABEL[w.health]}</span></div>
+    ${reason}
+    <div class="pods">${pods}<span class="count">${w.ready} of ${w.desired} ready</span></div>
+    ${meta ? `<dl class="meta">${meta}</dl>` : ""}
+  </div>`;
+}
+
+function emptyGraph(title, text) {
+  const graph = $("graph");
+  graph.style.width = graph.style.height = "";
+  graph.style.zoom = 1;
+  graph.innerHTML = `<div class="empty"><h2>${esc(title)}</h2>${esc(text)}</div>`;
+}
+
+function renderGraph() {
+  const graph = $("graph");
+  if (!state?.ok) {
+    lastGraphKey = "";
+    emptyGraph("No data", fetchFailed ? "The topology backend is not responding." : (state?.error ?? "Waiting for the first update."));
+    return;
+  }
+  const key = JSON.stringify([state.workloads, state.edges, selected]);
+  if (key === lastGraphKey) return;
+  lastGraphKey = key;
+  if (!state.workloads.length) {
+    emptyGraph("No workloads", `Namespace ${state.namespace} has no Deployments or StatefulSets yet.`);
+    return;
+  }
+
+  const nodes = state.workloads.map((w) => ({ ...w }));
+  const known = new Set(nodes.map((n) => n.name));
+  state.edges.forEach((e) => {
+    if (!known.has(e.to)) { nodes.push({ name: e.to, ghost: true }); known.add(e.to); }
+  });
+  const columns = layout(nodes, state.edges);
+
+  const focused = document.activeElement?.closest?.(".node")?.dataset.name;
+  graph.innerHTML = nodes.map(card).join("");
+  if (focused) graph.querySelector(`.node[data-name="${CSS.escape(focused)}"]`)?.focus();
+
+  const pos = new Map();
+  graph.querySelectorAll(".node").forEach((el) => pos.set(el.dataset.name, { el, h: el.offsetHeight }));
+  const heights = columns.map((col) => col.reduce((s, n) => s + pos.get(n.name).h, 0) + GAP_Y * (col.length - 1));
+  const H = Math.max(...heights) + PAD * 2;
+  const W = PAD * 2 + columns.length * CARD_W + (columns.length - 1) * GAP_X;
+  columns.forEach((col, ci) => {
+    let y = PAD + (H - PAD * 2 - heights[ci]) / 2;
+    col.forEach((n) => {
+      const p = pos.get(n.name);
+      p.x = PAD + ci * (CARD_W + GAP_X);
+      p.y = y;
+      p.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+      y += p.h + GAP_Y;
+    });
+  });
+  graph.style.width = `${W}px`;
+  graph.style.height = `${H}px`;
+  graph.style.zoom = Math.max(MIN_ZOOM, Math.min(1, $("canvas").clientWidth / W));
+
+  // Spread several arrows along a card's side instead of stacking them on one point.
+  const outs = new Map(), ins = new Map();
+  state.edges.forEach((e) => {
+    (outs.get(e.from) ?? outs.set(e.from, []).get(e.from)).push(e);
+    (ins.get(e.to) ?? ins.set(e.to, []).get(e.to)).push(e);
+  });
+  const anchor = (list, e, p, other) => {
+    const sorted = [...list].sort((a, b) => pos.get(other(a)).y - pos.get(other(b)).y);
+    return p.y + (p.h * (sorted.indexOf(e) + 1)) / (sorted.length + 1);
+  };
+  const paths = state.edges.map((e) => {
+    const a = pos.get(e.from), b = pos.get(e.to);
+    if (!a || !b) return "";
+    const x1 = a.x + CARD_W, x2 = b.x - 6;
+    const y1 = anchor(outs.get(e.from), e, a, (x) => x.to);
+    const y2 = anchor(ins.get(e.to), e, b, (x) => x.from);
+    const dx = Math.max(30, (x2 - x1) / 2);
+    // A failing edge has no text label: the target card already says why.
+    const d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+    return `<path class="edge e-${e.state}" d="${d}" marker-end="url(#arrow-${e.state})"></path>`;
+  }).join("");
+  graph.insertAdjacentHTML("afterbegin", `<svg width="${W}" height="${H}" aria-hidden="true">
+    <defs>
+      <marker id="arrow-ok" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="arrow-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+      <marker id="arrow-bad" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="arrow-bad" d="M0,1 L9,5 L0,9 z"/></marker>
+    </defs>${paths}</svg>`);
+}
+
+function renderSide() {
+  const w = state?.ok ? state.workloads.find((x) => x.name === selected) : null;
+  const details = $("details");
+  if (!w) {
+    details.innerHTML = `<h2>Details</h2><p class="hint">Select a workload to see its pods, image and events.</p>`;
+  } else {
+    const pods = w.pods.map((p) => {
+      const sub = [p.node ?? "Not scheduled", plural(p.restarts, "restart"), p.last_exit && `last exit ${p.last_exit}`]
+        .filter(Boolean).join(" · ");
+      return `<div class="pod-row">
+        <span class="pname">${esc(p.name)}</span>
+        <span class="pstate${p.state === "ok" ? "" : ` t-${p.state}`}">${esc(p.reason)}</span>
+        <span class="psub">${esc(sub)}${p.message ? `<br>${esc(p.message)}` : ""}</span>
+      </div>`;
+    }).join("");
+    const services = w.services
+      .map((s) => `${s.name}:${s.ports.join(",")}, selector ${selectorText(s.selector)}`)
+      .join("; ") || "None";
+    details.innerHTML = `
+      <div class="detail-head">
+        <span class="name">${esc(w.name)}</span><span class="kind">${esc(w.kind)}</span>
+        <button type="button" class="close" id="close" aria-label="Close details">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="detail-status"><i class="dot c-${w.health}"></i><span${w.health === "ok" ? "" : ` class="t-${w.health}"`}>${LABEL[w.health]}</span><span class="t-unknown">· ${w.ready} of ${w.desired} ready</span></div>
+      ${w.health === "ok" ? "" : `<div class="detail-reason">${esc(w.reason)}</div>`}
+      <dl class="kv">
+        <dt>Image</dt><dd class="mono">${esc(w.images.join(", "))}</dd>
+        <dt>Calls</dt><dd>${esc(w.depends_on.join(", ") || "Nothing")}</dd>
+        <dt>Service</dt><dd>${esc(services)}</dd>
+      </dl>
+      <h3>Pods</h3>
+      ${pods || `<p class="hint">No pods.</p>`}`;
+    $("close").onclick = () => select(null);
+  }
+
+  const events = (state?.ok ? state.events : []).filter((e) => !w || e.workload === w.name);
+  $("events-title").innerHTML = `Warning events${events.length ? ` <span class="count">${events.length}</span>` : ""}`;
+  $("events").innerHTML = events.length
+    ? events.map((e) => `<li>
+        <div class="ev-head"><span class="ev-reason">${esc(e.reason)}</span><span class="ev-when">${esc(agoIso(e.time))}</span></div>
+        <div class="ev-obj"><span class="mono">${esc(`${(e.kind || "").toLowerCase()}/${e.object}`)}</span>${e.count > 1 ? ` · ${e.count} times` : ""}</div>
+        <div class="ev-msg">${esc(e.message)}</div>
+      </li>`).join("")
+    : `<li class="hint">${state?.ok ? (w ? `No warnings for ${esc(w.name)}.` : "No warnings. Everything is quiet.") : "No data."}</li>`;
+}
+
+async function runnerFetch(path, options = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 3000);
+  try {
+    const res = await fetch(RUNNER + path, { ...options, cache: "no-store", signal: ctrl.signal });
+    return { ok: res.ok, status: res.status, body: await res.json().catch(() => ({})) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function pollRunner() {
+  try {
+    const r = await runnerFetch("/api/job");
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (!runner.up || !runner.scenarios.length) {
+      runner.scenarios = (await runnerFetch("/api/scenarios")).body.scenarios ?? [];
+    }
+    runner.up = true;
+    runner.job = r.body.job;
+  } catch {
+    runner.up = false;
+  }
+  renderRunner();
+}
+
+async function startJob(action, scenario) {
+  closeMenu();
+  try {
+    const r = await runnerFetch(action === "reset" ? "/api/reset" : "/api/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scenario }),
+    });
+    if (r.body.job) runner.job = r.body.job;
+  } catch {
+    runner.up = false;
+  }
+  renderRunner();
+}
+
+const clock = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const scenarioName = (id, title) => {
+  const n = parseInt(id, 10);
+  return `${Number.isNaN(n) ? "Scenario" : `Scenario ${n}`}: ${title}`;
+};
+
+let lastJobHtml = null;
+function renderJob() {
+  const el = $("job");
+  const j = runner.up ? runner.job : null;
+  const now = Date.now() / 1000;
+  const what = j && (j.action === "reset" ? "the healthy shop" : scenarioName(j.scenario, j.title).replace(/^S/, "s"));
+  let html = "";
+  if (j?.state === "running") {
+    html = `<span class="icon spinner" aria-hidden="true"></span>
+      <div><div class="title">${j.action === "reset" ? "Restoring the healthy shop" : `Setting up ${esc(what)}`}</div>
+      <div class="sub">${esc(j.phase ?? "Starting")} · ${clock(now - j.started)}</div></div>`;
+  } else if (j?.state === "ready" && now - j.finished < 8) {
+    html = `<svg class="icon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="var(--ok)"/><path d="M4 7.2l2 2 4-4.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><div class="title">${j.action === "reset" ? "The shop is healthy again" : `${esc(scenarioName(j.scenario, j.title))} is ready`}</div>
+      <div class="sub">Took ${clock(j.finished - j.started)}</div></div>`;
+  } else if (j?.state === "failed" && j.id !== dismissedJob) {
+    html = `<svg class="icon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="var(--bad)"/><path d="M4.5 4.5l5 5M9.5 4.5l-5 5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <div><div class="title">Couldn't set up ${esc(what)}</div>
+      <div class="sub">${esc(j.error ?? "The job failed.")}</div>
+      <div class="sub">The shop may be half set up. Restore it from the Scenarios menu.</div>
+      <button type="button" class="link" data-dismiss="${j.id}">Dismiss</button></div>`;
+  }
+  if (html === lastJobHtml) return;
+  lastJobHtml = html;
+  el.innerHTML = html;
+  el.hidden = !html;
+}
+
+$("job").addEventListener("click", (ev) => {
+  const id = ev.target.closest("[data-dismiss]")?.dataset.dismiss;
+  if (!id) return;
+  dismissedJob = Number(id);
+  try { sessionStorage.setItem("dismissedJob", id); } catch {}
+  renderJob();
+});
+
+function renderMenu() {
+  let html;
+  if (!runner.up) {
+    html = `<div class="menu-head"><strong>The scenario runner isn't running</strong>
+      <p>It's a small helper that sets up scenarios for this page. Start it in a terminal in the project folder:</p></div>
+      <div class="menu-note"><code>make runner</code></div>`;
+  } else {
+    const busy = runner.job?.state === "running";
+    const active = state?.scenario?.id ?? null;
+    const marker = (isRunning, isActive) =>
+      isRunning ? `<span class="spinner" aria-label="Setting up"></span>` : isActive ? `<span class="tag">Active</span>` : "";
+    const items = runner.scenarios.map((s) => {
+      const n = parseInt(s.id, 10);
+      return `<button type="button" class="menu-item" role="menuitem" data-run="${esc(s.id)}" title="${esc(`Alert: ${s.alert}`)}"${busy ? " disabled" : ""}>
+        <span class="n">${Number.isNaN(n) ? "" : n}</span><span class="t">${esc(s.title)}</span>
+        ${marker(busy && runner.job.scenario === s.id, active === s.id)}</button>`;
+    }).join("");
+    html = `<div class="menu-head"><strong>Run a scenario</strong>
+        <p>Each one rebuilds the shop namespace and breaks one thing. Setup takes about a minute.</p></div>
+      ${items}
+      <div class="menu-sep"></div>
+      <button type="button" class="menu-item" role="menuitem" data-reset${busy ? " disabled" : ""}>
+        <span class="n"></span><span class="t">Restore healthy shop</span>
+        ${marker(busy && runner.job.action === "reset", !active && state?.ok)}</button>`;
+  }
+  if (html === lastMenuHtml) return;
+  const focusedKey = document.activeElement?.closest?.(".menu-item")?.dataset;
+  lastMenuHtml = html;
+  $("menu").innerHTML = html;
+  if (focusedKey) {
+    const sel = focusedKey.run ? `[data-run="${CSS.escape(focusedKey.run)}"]` : "[data-reset]";
+    $("menu").querySelector(sel)?.focus();
+  }
+}
+
+function renderRunner() {
+  renderJob();
+  renderHeader();
+  if (menuOpen) renderMenu();
+}
+
+function openMenu() {
+  menuOpen = true;
+  lastMenuHtml = "";
+  renderMenu();
+  $("menu").hidden = false;
+  $("menu-btn").setAttribute("aria-expanded", "true");
+  $("menu").querySelector(".menu-item:not(:disabled)")?.focus();
+  pollRunner();
+}
+
+function closeMenu(returnFocus = false) {
+  if (!menuOpen) return;
+  menuOpen = false;
+  $("menu").hidden = true;
+  $("menu-btn").setAttribute("aria-expanded", "false");
+  if (returnFocus) $("menu-btn").focus();
+}
+
+$("menu-btn").addEventListener("click", () => (menuOpen ? closeMenu() : openMenu()));
+$("menu").addEventListener("click", (ev) => {
+  const item = ev.target.closest(".menu-item:not(:disabled)");
+  if (!item) return;
+  if (item.dataset.run) startJob("break", item.dataset.run);
+  else if ("reset" in item.dataset) startJob("reset");
+});
+document.addEventListener("click", (ev) => {
+  if (menuOpen && !ev.target.closest(".menu-wrap")) closeMenu();
+});
+
+function select(name) {
+  selected = selected === name ? null : name;
+  history.replaceState(null, "", selected ? `#${encodeURIComponent(selected)}` : location.pathname);
+  render();
+}
+
+$("graph").addEventListener("click", (ev) => {
+  const node = ev.target.closest(".node:not(.ghost)");
+  if (node) select(node.dataset.name);
+});
+$("graph").addEventListener("keydown", (ev) => {
+  const node = ev.target.closest(".node:not(.ghost)");
+  if (node && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); select(node.dataset.name); }
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape") return;
+  if (menuOpen) closeMenu(true);  // the menu first, then the details panel
+  else if (selected) select(null);
+});
+
+let resizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { lastGraphKey = ""; renderGraph(); }, 100);
+});
+
+tick();
+pollRunner();
+setInterval(tick, 2000);
+setInterval(pollRunner, 1500);
+setInterval(() => { renderHeader(); renderSide(); renderJob(); }, 1000);
+</script>
+</body>
+</html>

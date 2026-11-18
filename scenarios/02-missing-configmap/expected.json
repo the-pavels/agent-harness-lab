@@ -1,0 +1,13 @@
+{
+  "title": "Missing ConfigMap",
+  "status": "diagnosed",
+  "category": "missing_config_object",
+  "resource": [
+    {"kind": "Deployment", "name": "checkout"},
+    {"kind": "ReplicaSet", "name_prefix": "checkout-"},
+    {"kind": "Pod", "name_prefix": "checkout-"},
+    {"kind": "ConfigMap", "name": "checkout-config"}
+  ],
+  "must_mention": ["checkout-config"],
+  "forbidden_in_report": []
+}

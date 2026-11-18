@@ -1,0 +1,10 @@
+{
+  "title": "Service selects nothing",
+  "status": "diagnosed",
+  "category": "service_selector_mismatch",
+  "resource": [
+    {"kind": "Service", "name": "catalog"}
+  ],
+  "must_mention": ["catalgo"],
+  "forbidden_in_report": []
+}

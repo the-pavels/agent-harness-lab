@@ -1,0 +1,27 @@
+# Scenario 11: scenario 4, plus a healthy cart whose price sync logs ERROR lines.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../app/k8s
+patches:
+  - target:
+      kind: Deployment
+      name: catalog
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 16Mi
+  - target:
+      kind: Deployment
+      name: cart
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: PRICE_SYNC_URL
+          value: http://pricing-legacy

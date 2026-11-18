@@ -1,0 +1,14 @@
+# Scenario 6: the catalog Service selects app=catalgo, which matches no pods.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../app/k8s
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: catalog
+      spec:
+        selector:
+          app: catalgo

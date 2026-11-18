@@ -1,0 +1,13 @@
+# Scenario 3: checkout-config lacks DATABASE_URL, so checkout exits at start.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../app/k8s
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: checkout-config
+      data:
+        DATABASE_URL: null

@@ -1,0 +1,1 @@
+redis in namespace shop has 0/1 ready pods
