@@ -16,7 +16,7 @@
 //   MOCK_SCRIPT=01-bad-image MOCK_EXPECT_KEY=sk-ant-... node tests/mock-anthropic.ts
 import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { FAKE_SCRIPTS, ScriptedModel, type ScriptStep } from "../harness/fake.ts";
+import { FAKE_SCRIPTS, fakeScript, ScriptedModel, type ScriptStep } from "../harness/fake.ts";
 import { ModelApiError, type Message, type ModelRequest } from "../harness/model.ts";
 
 type Json = Record<string, unknown>;
@@ -183,10 +183,10 @@ function toRequest(body: Json): ModelRequest {
 
 if (import.meta.main) {
   const name = process.env.MOCK_SCRIPT ?? "";
-  const steps = Object.hasOwn(FAKE_SCRIPTS, name) ? FAKE_SCRIPTS[name] : undefined;
+  const steps = fakeScript("passthrough", name);
   const expectKey = process.env.MOCK_EXPECT_KEY ?? "";
   if (!steps || !expectKey) {
-    console.error(`mock: set MOCK_SCRIPT (one of ${Object.keys(FAKE_SCRIPTS).join(", ")}) and MOCK_EXPECT_KEY`);
+    console.error(`mock: set MOCK_SCRIPT (one of ${Object.keys(FAKE_SCRIPTS.passthrough).join(", ")}) and MOCK_EXPECT_KEY`);
     process.exit(2);
   }
   const port = Number(process.env.PORT ?? 8080);

@@ -2,7 +2,9 @@
 import { z } from "zod";
 import { DIAGNOSIS_JSON_SCHEMA } from "./diagnosis.ts";
 import { splitArgs, type ExecResult, type Kubectl } from "./kubectl.ts";
+import { cut, filterLogs, formatEvents, type CutShape } from "./compact.ts";
 import type { ToolSpec } from "./model.ts";
+import { buildDescribe, buildEvents, buildList, buildLogs, DEFAULT_TAIL, GREP_WINDOW, KINDS, MAX_TAIL, type Built, type Policy } from "./policy.ts";
 
 export type ToolOutcome = {
   content: string; // what the model will see (the loop adds the call_id line)
@@ -108,4 +110,172 @@ function invalid(reason: string): ToolOutcome {
 
 function unknownTool(name: string, known: string[]): ToolOutcome {
   return invalid(`there is no tool called "${name}". Available: ${[...known, SUBMIT_DIAGNOSIS].join(", ")}`);
+}
+
+// ---------------------------------------------------------------------------
+// Variants B and C: four purpose-built tools. Structured arguments, an
+// allow-list (policy.ts), compact output, and a cap on every result with a
+// notice that says how to narrow the next call.
+
+/**
+ * Characters per result, notice included. Measured over the hand solutions of
+ * all 12 scenarios: the largest describe was 3,183 characters, lists and logs
+ * stayed under 1,600, and only namespace-wide events went over (7,199, cut with
+ * warnings first). In a pod's describe the facts that matter (image, last
+ * termination reason, probes) sat between characters 560 and 1,330 and the
+ * events started after 2,000, so a middle cut at this cap would keep both
+ * (no describe reached the cap, so that cut never ran on real output). Revisit
+ * with real-model transcripts, which take longer routes.
+ */
+export const DEFAULT_RESULT_CAP = 4000;
+
+const kindProperty = { type: "string", enum: [...KINDS], description: "The kind, plural and lowercase. Secrets are not available." };
+const namespaceProperty = { type: "string", description: "The namespace." };
+
+const ListInput = z.object({ kind: z.string(), namespace: z.string(), label_selector: z.string().optional() }).strict();
+const DescribeInput = z.object({ kind: z.string(), namespace: z.string(), name: z.string() }).strict();
+const LogsInput = z
+  .object({ namespace: z.string(), pod: z.string(), container: z.string().optional(), previous: z.boolean().optional(), tail_lines: z.number().optional(), grep: z.string().min(1).optional() })
+  .strict();
+const EventsInput = z.object({ namespace: z.string(), object_name: z.string().optional() }).strict();
+
+export const COMPACT_SPECS: ToolSpec[] = [
+  {
+    name: "list_resources",
+    description:
+      "List objects of one kind in a namespace: a table of name, status, readiness, restarts, age and labels (columns vary by kind). " +
+      "ConfigMaps can be listed but not described.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        kind: kindProperty,
+        namespace: namespaceProperty,
+        label_selector: { type: "string", description: "Optional, for example app=checkout." },
+      },
+      required: ["kind", "namespace"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "describe_resource",
+    description: "Describe one object: its spec, status, conditions and recent events. Long output keeps the start and the end.",
+    inputSchema: {
+      type: "object",
+      properties: { kind: kindProperty, namespace: namespaceProperty, name: { type: "string", description: "The object's name." } },
+      required: ["kind", "namespace", "name"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_logs",
+    description:
+      `Log lines from one pod's container, newest last. Without grep: the last tail_lines lines (default ${DEFAULT_TAIL}, at most ${MAX_TAIL}). ` +
+      `With grep: the last ${GREP_WINDOW} lines are searched for the text (plain text, any case) and the newest tail_lines matches are returned. ` +
+      "Set previous to read the container that ran before the last restart, which is where a crash's cause usually is.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        namespace: namespaceProperty,
+        pod: { type: "string", description: "The pod's name." },
+        container: { type: "string", description: "Optional; needed only when the pod has more than one container." },
+        previous: { type: "boolean", description: "Read the previous container instance. Default false." },
+        tail_lines: { type: "integer", minimum: 1, maximum: MAX_TAIL, description: `Default ${DEFAULT_TAIL}.` },
+        grep: { type: "string", description: "Optional text to filter lines by." },
+      },
+      required: ["namespace", "pod"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_events",
+    description: "Recent events in a namespace, warnings first, one per line. Pass object_name to see only one object's events.",
+    inputSchema: {
+      type: "object",
+      properties: { namespace: namespaceProperty, object_name: { type: "string", description: "Optional, for example a pod's name." } },
+      required: ["namespace"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export function compactTools(kubectl: Kubectl, policy: Policy, opts: { cap?: number; variant?: string; now?: () => number } = {}): ToolSet {
+  const cap = opts.cap ?? DEFAULT_RESULT_CAP;
+  const now = opts.now ?? Date.now;
+  const names = COMPACT_SPECS.map((s) => s.name);
+
+  /** Runs the argv and shapes the output. `shape` turns kubectl's stdout into the text the model sees, before the cap. */
+  async function execute(built: Built, checked: string, shape: (stdout: string) => string, cutShape: CutShape, hint: string): Promise<ToolOutcome> {
+    if ("invalid" in built) return invalid(built.invalid);
+    if ("denied" in built) return { content: `Not allowed: ${built.denied}`, isError: true, decision: "denied", reason: built.denied, rawChars: 0, truncated: false };
+    const exec = await kubectl.run(built.argv);
+    if (isFailure(exec)) {
+      const content = `kubectl failed: ${formatExec({ ...exec, stdout: "" })}`;
+      return { content, isError: true, decision: "allowed", rawChars: content.length, truncated: false, exec, checked };
+    }
+    // kubectl prints "No resources found" to stderr with exit code 0.
+    const full = shape(exec.stdout).trimEnd() || exec.stderr.trim() || "[no output]";
+    const capped = cut(full, cap, cutShape, hint);
+    return { content: capped.text, isError: false, decision: "allowed", rawChars: full.length, truncated: capped.truncated, exec, checked };
+  }
+
+  return {
+    variant: opts.variant ?? "B",
+    specs: COMPACT_SPECS,
+    async run(name, input) {
+      switch (name) {
+        case "list_resources": {
+          const a = ListInput.safeParse(input);
+          if (!a.success) return invalid(describeIssue(a.error));
+          const sel = a.data.label_selector ? ` (${a.data.label_selector})` : "";
+          return execute(buildList(a.data, policy), `${a.data.kind} in ${a.data.namespace}${sel}`, (s) => s, "head", "Narrow it with label_selector.");
+        }
+        case "describe_resource": {
+          const a = DescribeInput.safeParse(input);
+          if (!a.success) return invalid(describeIssue(a.error));
+          return execute(
+            buildDescribe(a.data, policy),
+            `describe ${a.data.kind}/${a.data.name}`,
+            (s) => s,
+            "middle",
+            "The middle was cut; the start and the end (conditions, events) are kept. get_events and get_logs give more detail.",
+          );
+        }
+        case "get_logs": {
+          const a = LogsInput.safeParse(input);
+          if (!a.success) return invalid(describeIssue(a.error));
+          const keep = a.data.tail_lines ?? DEFAULT_TAIL;
+          const which = `${a.data.previous ? "previous " : ""}logs of ${a.data.pod}${a.data.grep ? ` matching "${a.data.grep}"` : ""}`;
+          return execute(
+            buildLogs(a.data, policy),
+            which,
+            (s) => {
+              const f = filterLogs(s, a.data.grep, keep);
+              if (!a.data.grep) return f.text || "[no log lines]";
+              // The header doesn't repeat the grep text: anything the model wrote that
+              // comes back in a successful result could be quoted to the evidence gate.
+              const header = `[${f.matched} of the last ${f.scanned} lines match${f.matched > keep ? `; the newest ${keep} are shown` : ""}]`;
+              return f.matched ? `${header}\n${f.text}` : header;
+            },
+            "tail",
+            "The newest lines are kept. Use grep or a smaller tail_lines to narrow.",
+          );
+        }
+        case "get_events": {
+          const a = EventsInput.safeParse(input);
+          if (!a.success) return invalid(describeIssue(a.error));
+          const of = a.data.object_name ? ` for ${a.data.object_name}` : "";
+          return execute(buildEvents(a.data, policy), `events in ${a.data.namespace}${of}`, (s) => formatEvents(s, now()), "head", "Warnings come first. Pass object_name to see one object's events.");
+        }
+        default:
+          return unknownTool(name, names);
+      }
+    },
+  };
+}
+
+function describeIssue(error: z.ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return "the input doesn't match the tool's schema";
+  const where = issue.path.length ? `${issue.path.join(".")}: ` : "";
+  return `${where}${issue.message}`;
 }

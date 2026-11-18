@@ -14,8 +14,17 @@ export type Outcome =
   | "model_refused" // the provider's safety classifier declined to continue
   | "model_error"; // the model API kept failing: infrastructure, not a wrong answer
 
-/** Extra checks on a schema-valid diagnosis (the evidence gate, in variant C). */
-export type Verifier = (diagnosis: Diagnosis, results: ReadonlyMap<string, string>) => string[];
+/**
+ * What the evidence gate may check quotes against: the results of tool calls
+ * that actually ran a command, by call_id, as the model received them minus the
+ * "call_id: tN" line. Denials, invalid calls and the harness's own messages are
+ * left out, since some of them echo the model's input. `ok` is false when the
+ * command failed.
+ */
+export type Evidence = ReadonlyMap<string, { text: string; ok: boolean }>;
+
+/** Extra checks on a schema-valid diagnosis: the evidence gate (gate.ts). */
+export type Verifier = (diagnosis: Diagnosis, evidence: Evidence) => string[];
 
 export type RunOptions = {
   model: Model;
@@ -25,7 +34,9 @@ export type RunOptions = {
   limits: Limits;
   transcript: EventLog;
   audit: EventLog;
-  verify?: Verifier;
+  // Enforced in variant C. In A and B it runs in shadow mode: it only records
+  // what it would have rejected, so the variants can be compared.
+  gate?: { check: Verifier; enforce: boolean };
   retry?: { attempts: number; baseDelayMs: number };
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -38,6 +49,8 @@ export type RunStats = {
   invalidCalls: number;
   submitAttempts: number;
   rejectedSubmits: number;
+  gateRejections: number; // submits the enforced gate sent back
+  gateWouldReject: number; // accepted submits the gate in shadow mode would have sent back
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
@@ -56,9 +69,9 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
   const retry = o.retry ?? { attempts: 3, baseDelayMs: 2000 };
   const budget = new Budget(o.limits, now);
   const messages: Message[] = [{ role: "user", content: alertMessage(o.alert) }];
-  const results = new Map<string, string>(); // call_id -> the exact text the model received
+  const evidence = new Map<string, { text: string; ok: boolean }>(); // see Evidence
   const checked: string[] = [];
-  const counts = { denied: 0, invalid: 0, submits: 0, rejected: 0 };
+  const counts = { denied: 0, invalid: 0, submits: 0, rejected: 0, gateRejected: 0, gateShadow: 0 };
   let callSeq = 0;
   let finalTurn = false;
   // The same system prompt and tools on every turn, and messages are only ever
@@ -85,6 +98,8 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
       invalidCalls: counts.invalid,
       submitAttempts: counts.submits,
       rejectedSubmits: counts.rejected,
+      gateRejections: counts.gateRejected,
+      gateWouldReject: counts.gateShadow,
       inputTokens: budget.inputTokens,
       outputTokens: budget.outputTokens,
       cacheReadTokens: budget.cacheReadTokens,
@@ -138,7 +153,6 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
       const id = `t${++callSeq}`;
       const respond = (content: string, isError: boolean) => {
         const text = `call_id: ${id}\n${content}`;
-        results.set(id, text);
         toolResults.push({ callId: call.id, content: text, isError });
         return text;
       };
@@ -155,10 +169,18 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
       if (call.name === SUBMIT_DIAGNOSIS) {
         counts.submits++;
         const check = checkDiagnosis(call.input);
-        const problems = check.ok ? (o.verify?.(check.diagnosis, results) ?? []) : check.problems;
+        const gateProblems = check.ok && o.gate ? o.gate.check(check.diagnosis, evidence) : [];
+        const problems = check.ok ? (o.gate?.enforce ? gateProblems : []) : check.problems;
         o.transcript.write({ type: "submit", call_id: id, attempt: counts.submits, accepted: problems.length === 0, problems, input: call.input });
-        if (check.ok && problems.length === 0) return finish("submitted", check.diagnosis);
+        if (check.ok && problems.length === 0) {
+          if (gateProblems.length) {
+            counts.gateShadow++;
+            o.transcript.write({ type: "gate_shadow", call_id: id, would_reject: gateProblems });
+          }
+          return finish("submitted", check.diagnosis);
+        }
         counts.rejected++;
+        if (gateProblems.length) counts.gateRejected++;
         if (counts.submits >= o.limits.maxSubmitAttempts) {
           return finish("submit_retries_exhausted", harnessInconclusive(`all ${counts.submits} submitted diagnoses were rejected`, checked));
         }
@@ -180,6 +202,7 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
       if (out.checked) checked.push(out.checked);
       const sent = respond(out.content, out.isError);
       if (out.exec) {
+        evidence.set(id, { text: out.content, ok: !out.isError });
         o.audit.write({ call_id: id, argv: out.exec.argv.slice(1), exit_code: out.exec.exitCode, ms: out.exec.ms, timed_out: out.exec.timedOut });
       }
       o.transcript.write({

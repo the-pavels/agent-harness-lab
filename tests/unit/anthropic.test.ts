@@ -26,7 +26,7 @@ async function listen(server: Server): Promise<string> {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-async function direct(steps = FAKE_SCRIPTS["01-bad-image"]!): Promise<{ mock: Mock; model: AnthropicModel }> {
+async function direct(steps = FAKE_SCRIPTS.passthrough["01-bad-image"]!): Promise<{ mock: Mock; model: AnthropicModel }> {
   const mock = mockAnthropic({ steps, expectKey: PLACEHOLDER });
   const url = await listen(mock.server);
   return { mock, model: new AnthropicModel({ model: "claude-opus-5-5", baseURL: url, effort: "medium" }) };
@@ -41,7 +41,7 @@ const kubectl: Kubectl = {
 };
 
 test("a whole investigation runs through the gateway: key added, thinking replayed unchanged, prefix kept", async () => {
-  const mock = mockAnthropic({ steps: FAKE_SCRIPTS["01-bad-image"]!, expectKey: "sk-ant-test-key" });
+  const mock = mockAnthropic({ steps: FAKE_SCRIPTS.passthrough["01-bad-image"]!, expectKey: "sk-ant-test-key" });
   const upstream = await listen(mock.server);
   const gateway = await listen(
     modelGateway({ apiKey: "sk-ant-test-key", upstream, models: new Set(["claude-opus-5-5"]), betas: new Set(["thinking-binding-controls-2026-08-01"]), maxTokensPerRequest: 32000, tokenCeiling: 1e9, log: () => {} }),

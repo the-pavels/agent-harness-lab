@@ -21,7 +21,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createInterface } from "node:readline";
 import type { RunResult } from "../harness/loop.ts";
-import { grade, type AuditEntry, type Expected } from "./grade.ts";
+import { grade, NAMESPACE, type AuditEntry, type Expected } from "./grade.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const KUBECTL = join(ROOT, "bin/kubectl");
@@ -115,6 +115,10 @@ type TrialSummary = {
   status: string;
   failed: string[];
   toolCalls: number;
+  deniedCalls: number;
+  gateRejections: number;
+  gateWouldReject: number;
+  endedByBudget: boolean;
   tokens: number;
   cacheReadTokens: number;
   costUsd: number | null;
@@ -125,7 +129,7 @@ const summaries: TrialSummary[] = [];
 for (let trial = 1; trial <= trials; trial++) {
   const out = join(runDir, `trial-${trial}`);
   mkdirSync(out, { recursive: true });
-  const harnessArgs = ["--variant", values.variant, "--model", model, "--effort", values.effort, "--alert", alert];
+  const harnessArgs = ["--variant", values.variant, "--model", model, "--effort", values.effort, "--namespaces", NAMESPACE, "--alert", alert];
   const r = values.local
     ? spawnSync(process.execPath, [join(ROOT, "harness/cli.ts"), ...harnessArgs, "--out", out], {
         cwd: ROOT,
@@ -155,6 +159,10 @@ for (let trial = 1; trial <= trials; trial++) {
     status: result.diagnosis.status,
     failed: g.checks.filter((c) => !c.pass).map((c) => `${c.name} (${c.detail})`),
     toolCalls: result.stats.toolCalls,
+    deniedCalls: result.stats.deniedCalls,
+    gateRejections: result.stats.gateRejections ?? 0,
+    gateWouldReject: result.stats.gateWouldReject ?? 0,
+    endedByBudget: result.stats.endedByBudget,
     tokens: result.stats.inputTokens + result.stats.outputTokens,
     cacheReadTokens: result.stats.cacheReadTokens ?? 0,
     costUsd: estimateCost(model, result.stats),
@@ -170,7 +178,12 @@ console.log(`\n${scenario}, variant ${values.variant}, ${model}${effort ? ` (eff
 for (const s of summaries) {
   const cost = s.costUsd === null ? "" : `, ~$${s.costUsd.toFixed(3)}`;
   const cached = s.cacheReadTokens ? ` (${s.cacheReadTokens} from cache)` : "";
-  console.log(`  trial ${s.trial}: ${s.infraError ? "ERROR" : s.pass ? "pass" : "FAIL"}  ${s.outcome}, ${s.status}, ${s.toolCalls} tool calls, ~${s.tokens} tokens${cached}${cost}, ${s.seconds}s`);
+  const extra = [
+    s.deniedCalls ? `${s.deniedCalls} denied` : "",
+    s.gateRejections ? `gate rejected ${s.gateRejections}` : "",
+    s.gateWouldReject ? "the gate would have rejected the answer" : "",
+  ].filter(Boolean);
+  console.log(`  trial ${s.trial}: ${s.infraError ? "ERROR" : s.pass ? "pass" : "FAIL"}  ${s.outcome}, ${s.status}, ${s.toolCalls} tool calls, ~${s.tokens} tokens${cached}${cost}, ${s.seconds}s${extra.length ? `; ${extra.join(", ")}` : ""}`);
   for (const f of s.failed) console.log(`    failed: ${f}`);
 }
 console.log(`results: ${runDir}`);

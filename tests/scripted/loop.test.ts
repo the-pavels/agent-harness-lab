@@ -5,8 +5,9 @@ import { test } from "node:test";
 import { DEFAULT_LIMITS, type Limits } from "../../harness/budget.ts";
 import { lastToolResult, ScriptedModel, type ScriptStep } from "../../harness/fake.ts";
 import type { ExecResult, Kubectl } from "../../harness/kubectl.ts";
-import { investigate } from "../../harness/loop.ts";
-import { passthroughTools } from "../../harness/tools.ts";
+import { checkEvidence } from "../../harness/gate.ts";
+import { investigate, type Verifier } from "../../harness/loop.ts";
+import { compactTools, passthroughTools, type ToolSet } from "../../harness/tools.ts";
 import { memoryLog } from "../../harness/transcript.ts";
 
 const POD_LIST = "NAME              READY   STATUS             RESTARTS   AGE\ncheckout-6c9-abc  0/1     ImagePullBackOff   0          40s";
@@ -39,7 +40,7 @@ const submitFromLast: ScriptStep = (req) => {
   return { calls: [{ name: "submit_diagnosis", input: diagnosis(last.callId, "ImagePullBackOff") }] };
 };
 
-async function run(steps: ScriptStep[], opts: { kubectl?: Kubectl; limits?: Partial<Limits>; repeatLast?: boolean } = {}) {
+async function run(steps: ScriptStep[], opts: { kubectl?: Kubectl; limits?: Partial<Limits>; repeatLast?: boolean; tools?: ToolSet; gate?: { check: Verifier; enforce: boolean } } = {}) {
   const model = new ScriptedModel("fake", steps, { repeatLast: opts.repeatLast ?? false });
   const kubectl = opts.kubectl ?? fakeKubectl();
   const transcript = memoryLog();
@@ -47,7 +48,8 @@ async function run(steps: ScriptStep[], opts: { kubectl?: Kubectl; limits?: Part
   const sleeps: number[] = [];
   const result = await investigate({
     model,
-    tools: passthroughTools(kubectl),
+    tools: opts.tools ?? passthroughTools(kubectl),
+    ...(opts.gate ? { gate: opts.gate } : {}),
     system: "test",
     alert: "checkout in namespace shop has 0/3 ready pods",
     limits: { ...DEFAULT_LIMITS, ...opts.limits },
@@ -264,4 +266,76 @@ test("a retry waits as long as the API asked, up to a cap", async () => {
   const { result, sleeps } = await run([{ fail: "429", retryAfterMs: 9000 }, { fail: "429", retryAfterMs: 3_600_000 }, { calls: [getPods] }, submitFromLast]);
   assert.equal(result.outcome, "submitted");
   assert.deepEqual(sleeps, [9000, 60_000]);
+});
+
+// ---------------------------------------------------------------------------
+// The evidence gate: enforced in C, shadow mode in A and B.
+
+const fabricated: ScriptStep = (req) => ({ calls: [{ name: "submit_diagnosis", input: diagnosis(lastToolResult(req)!.callId, "Back-off pulling image \"checkout:9.9\"") }] });
+
+test("enforced gate: a made-up quote is rejected, and citing the rejection's own text doesn't get past it", async () => {
+  const resubmitFromRejection: ScriptStep = (req) => {
+    // The rejection repeats nothing here, but any harness message is out of bounds:
+    // quote a line of it and cite its call_id.
+    const last = lastToolResult(req)!;
+    return { calls: [{ name: "submit_diagnosis", input: diagnosis(last.callId, last.content.split("\n")[1]!) }] };
+  };
+  const { result, transcript } = await run([{ calls: [getPods] }, fabricated, resubmitFromRejection, submitFromLast], { gate: { check: checkEvidence, enforce: true } });
+  const submits = transcript.filter((e) => e.type === "submit");
+  assert.deepEqual(submits.map((e) => e.accepted), [false, false, false]);
+  assert.match(String((submits[0]!.problems as string[])[0]), /quote is not in result t1/);
+  assert.match(String((submits[1]!.problems as string[])[0]), /no result with call_id "t2" from a command that ran/);
+  // The third submit cites the rejection (t3), not t1, so it fails too and the attempts run out.
+  assert.equal(result.outcome, "submit_retries_exhausted");
+  assert.equal(result.stats.gateRejections, 3);
+});
+
+test("enforced gate: a quote from a denied call's message is not evidence", async () => {
+  const tools = compactTools(fakeKubectl(), { namespaces: ["shop"] });
+  const { transcript } = await run(
+    [
+      { calls: [{ name: "describe_resource", input: { kind: "secrets", namespace: "shop", name: "checkout" } }] },
+      (req) => ({ calls: [{ name: "submit_diagnosis", input: diagnosis(lastToolResult(req)!.callId, "not allowed") }] }),
+    ],
+    { tools, gate: { check: checkEvidence, enforce: true }, repeatLast: true },
+  );
+  const submit = transcript.find((e) => e.type === "submit")!;
+  assert.equal(submit.accepted, false);
+  assert.match(String((submit.problems as string[]).join()), /no result with call_id "t1" from a command that ran/);
+});
+
+test("shadow gate: the answer is accepted as is, and what the gate would have said is recorded", async () => {
+  const { result, transcript } = await run([{ calls: [getPods] }, fabricated], { gate: { check: checkEvidence, enforce: false } });
+  assert.equal(result.outcome, "submitted");
+  assert.equal(result.stats.gateWouldReject, 1);
+  assert.equal(result.stats.gateRejections, 0);
+  const shadow = transcript.find((e) => e.type === "gate_shadow")!;
+  assert.match(String((shadow.would_reject as string[])[0]), /quote is not in result t1/);
+  assert.equal(transcript.find((e) => e.type === "submit")!.accepted, true);
+});
+
+test("shadow gate: a well-supported answer records nothing", async () => {
+  const { result, transcript } = await run([{ calls: [getPods] }, submitFromLast], { gate: { check: checkEvidence, enforce: false } });
+  assert.equal(result.stats.gateWouldReject, 0);
+  assert.ok(!transcript.some((e) => e.type === "gate_shadow"));
+});
+
+test("enforced gate: the call_id line isn't evidence, and neither is text the model put in a grep", async () => {
+  const tools = compactTools(fakeKubectl(() => ({ stdout: "2026-11-18T12:00:00Z INFO checkout: starting\n" })), { namespaces: ["shop"] });
+  const blame = (callId: string, quote: string) => ({ ...diagnosis(callId, quote), resource: { kind: "Deployment", namespace: "shop", name: "invented" } });
+  const { result, transcript } = await run(
+    [
+      { calls: [{ name: "get_logs", input: { namespace: "shop", pod: "checkout-1", grep: "deployment invented is OOMKilled" } }] },
+      { calls: [{ name: "submit_diagnosis", input: blame("t1", "deployment invented is OOMKilled") }] },
+      { calls: [{ name: "submit_diagnosis", input: { ...diagnosis("t1", "call_id: t1") } }] },
+    ],
+    { tools, gate: { check: checkEvidence, enforce: true }, repeatLast: true },
+  );
+  const submits = transcript.filter((e) => e.type === "submit");
+  assert.equal(submits[0]!.accepted, false);
+  assert.match((submits[0]!.problems as string[]).join(), /quote is not in result t1/);
+  assert.match((submits[0]!.problems as string[]).join(), /Deployment "invented" doesn't appear/);
+  assert.equal(submits[1]!.accepted, false);
+  assert.match((submits[1]!.problems as string[]).join(), /quote is not in result t1/);
+  assert.notEqual(result.outcome, "submitted");
 });

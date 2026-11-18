@@ -44,15 +44,19 @@ make -C "$here" --no-print-directory sandbox EGRESS_ENV_FILE="$envfile" EGRESS_U
 status=0
 node "$here/evals/run.ts" --scenario 01-bad-image --variant A --model anthropic:claude-opus-5-5 --results "$(mktemp -d)" || status=$?
 
+# Read each log once. (Piping docker logs into grep -q races under pipefail:
+# grep exits at the first match and docker logs fails on the closed pipe.)
+mock_log=$(docker logs "$mock" 2>&1)
+gateway_log=$(docker logs harness-egress 2>&1 | grep '^{' || true)
 echo "the stand-in's log:"
-docker logs "$mock" 2>&1 | sed 's/^/  /'
+printf '%s\n' "$mock_log" | sed 's/^/  /'
 echo "the gateway's log (model requests):"
-docker logs harness-egress 2>&1 | grep '^{' | sed 's/^/  /'
-if docker logs "$mock" 2>&1 | grep -q 'rejected'; then
+printf '%s\n' "$gateway_log" | sed 's/^/  /'
+if [[ "$mock_log" == *rejected* ]]; then
   echo "FAILED: the stand-in rejected a request the real API would reject too"
   exit 1
 fi
-if ! docker logs harness-egress 2>&1 | grep -q '"event":"forwarded","status":200'; then
+if [[ "$gateway_log" != *'"event":"forwarded","status":200'* ]]; then
   echo "FAILED: the gateway forwarded nothing"
   exit 1
 fi

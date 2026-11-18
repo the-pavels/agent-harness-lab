@@ -1,6 +1,7 @@
 // A scripted fake model: replays fixed replies, so the loop can be tested
 // without an API key. A step can also be a function of the request, which lets
 // a script quote whatever the cluster really returned.
+import { TOOL_SCRIPTS } from "./fake-tools.ts";
 import { ModelApiError, type Model, type ModelReply, type ModelRequest } from "./model.ts";
 
 export type ScriptedReply =
@@ -61,8 +62,10 @@ export function lastToolResult(request: ModelRequest): { callId: string; content
  * Hand-written solutions for running the whole pipeline without a model.
  * They follow a fixed route but read the real tool output, so pointed at the
  * wrong cluster state they produce a wrong diagnosis and the grader fails them.
+ * One set per tool family: variant A's kubectl passthrough, and the four tools
+ * of variants B and C (fake-tools.ts).
  */
-export const FAKE_SCRIPTS: Record<string, ScriptStep[]> = {
+const PASSTHROUGH_SCRIPTS: Record<string, ScriptStep[]> = {
   "01-bad-image": [
     { text: "Looking at the pods first.", calls: [{ name: "kubectl", input: { command: "get pods -n shop" } }] },
     { text: "Describing the checkout pods.", calls: [{ name: "kubectl", input: { command: "describe pods -n shop -l app=checkout" } }] },
@@ -90,3 +93,12 @@ export const FAKE_SCRIPTS: Record<string, ScriptStep[]> = {
     },
   ],
 };
+
+export const FAKE_SCRIPTS = { passthrough: PASSTHROUGH_SCRIPTS, tools: TOOL_SCRIPTS } as const;
+export type ToolFamily = keyof typeof FAKE_SCRIPTS;
+
+/** The script for a scenario and tool family, or undefined. */
+export function fakeScript(family: ToolFamily, name: string): ScriptStep[] | undefined {
+  const scripts: Record<string, ScriptStep[]> = FAKE_SCRIPTS[family];
+  return Object.hasOwn(scripts, name) ? scripts[name] : undefined;
+}
