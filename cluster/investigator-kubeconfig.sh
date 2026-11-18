@@ -2,13 +2,16 @@
 # Writes a kubeconfig for the investigator ServiceAccount.
 #
 # Server defaults to the admin kubeconfig's address. Set INVESTIGATOR_SERVER
-# when the harness runs somewhere that reaches the API on a different address
-# (for example inside a container on the k3d network).
+# when the harness runs somewhere that reaches the API on a different address,
+# and INVESTIGATOR_TLS_SERVER_NAME when that address isn't in the API server's
+# certificate (the sandbox reaches it through the egress proxy).
 set -euo pipefail
 : "${KUBECTL:?}" "${KUBECONFIG:?}"
 out=${1:?usage: investigator-kubeconfig.sh OUTPUT}
 
 server=${INVESTIGATOR_SERVER:-$("$KUBECTL" config view --minify --raw -o jsonpath='{.clusters[0].cluster.server}')}
+tls_server_name=${INVESTIGATOR_TLS_SERVER_NAME:+      tls-server-name: $INVESTIGATOR_TLS_SERVER_NAME
+}
 ca=$("$KUBECTL" config view --minify --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
 token=$("$KUBECTL" -n harness-system create token investigator --duration=24h)
 
@@ -21,7 +24,7 @@ clusters:
     cluster:
       server: $server
       certificate-authority-data: $ca
-users:
+${tls_server_name}users:
   - name: investigator
     user:
       token: $token

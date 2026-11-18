@@ -8,6 +8,7 @@
 #
 #   make demo       cluster + shop + topology page at http://127.0.0.1:8090
 #   make check      type-check the harness and run its tests (no cluster needed)
+#   make sandbox    the harness's container network and egress proxy
 #   make eval SCENARIO=01-bad-image MODEL=fake:01-bad-image
 
 K3S_VERSION := v1.36.4
@@ -28,13 +29,21 @@ ARCH := $(shell uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
 KUBECTL                 := $(CURDIR)/bin/kubectl
 ADMIN_KUBECONFIG        := $(CURDIR)/.kube/admin.yaml
 INVESTIGATOR_KUBECONFIG := $(CURDIR)/.kube/investigator.yaml
+SANDBOX_KUBECONFIG      := $(CURDIR)/.kube/investigator-sandbox.yaml
+
+# The harness's sandbox: an internal Docker network whose only other member is
+# the egress proxy (API server, and CONNECT to the model API).
+SANDBOX_NET   := harness-sandbox
+HARNESS_IMAGE := harness.test/harness:dev
+EGRESS_IMAGE  := harness.test/egress:1.0
 
 # Never fall back to the default kubeconfig.
 export KUBECONFIG := $(ADMIN_KUBECONFIG)
 export KUBECTL
 export INVESTIGATOR_KUBECONFIG
+export SANDBOX_KUBECONFIG SANDBOX_NET HARNESS_IMAGE
 
-.PHONY: demo cluster cluster-delete reset-shop break runner investigator-kubeconfig verify-cluster images app viz check eval
+.PHONY: demo cluster cluster-delete reset-shop break runner investigator-kubeconfig verify-cluster images app viz check eval sandbox sandbox-images sandbox-delete verify-sandbox
 
 demo: cluster app viz
 
@@ -94,6 +103,8 @@ break: images
 # never shows up as agent failures.
 investigator-kubeconfig:
 	cluster/investigator-kubeconfig.sh $(INVESTIGATOR_KUBECONFIG)
+	INVESTIGATOR_SERVER=https://egress:6443 INVESTIGATOR_TLS_SERVER_NAME=kubernetes \
+	  cluster/investigator-kubeconfig.sh $(SANDBOX_KUBECONFIG)
 
 verify-cluster: $(KUBECTL)
 	cluster/verify.sh
@@ -146,6 +157,30 @@ VARIANT ?= A
 MODEL   ?= fake:$(SCENARIO)
 TRIALS  ?= 1
 EVAL_FLAGS ?=
-eval: node_modules $(KUBECTL)
+eval: node_modules $(KUBECTL) sandbox-images
 	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=A] [MODEL=fake:<script>] [TRIALS=1]"; exit 1; }
 	node evals/run.ts --scenario $(SCENARIO) --variant $(VARIANT) --model $(MODEL) --trials $(TRIALS) $(EVAL_FLAGS)
+
+# The harness runs in a container on an internal network with no route out.
+# Its one neighbour, the egress proxy, forwards to the API server and allows
+# CONNECT to the model API. Nothing else is reachable: not the host, not the
+# page's NodePort, not the internet. Re-run after recreating the cluster.
+sandbox-images:
+	docker build -q -t $(HARNESS_IMAGE) -f harness/Dockerfile .
+	docker build -q -t $(EGRESS_IMAGE) sandbox
+
+sandbox: sandbox-images investigator-kubeconfig
+	docker network inspect $(SANDBOX_NET) >/dev/null 2>&1 || docker network create --internal $(SANDBOX_NET)
+	docker rm -f harness-egress >/dev/null 2>&1 || true
+	docker run -d --name harness-egress --restart unless-stopped \
+	  --network $(SANDBOX_NET) --network-alias egress \
+	  --read-only --cap-drop ALL --security-opt no-new-privileges $(EGRESS_IMAGE) >/dev/null
+	docker network connect k3d-$(CLUSTER) harness-egress
+	@echo "sandbox ready: network $(SANDBOX_NET), egress proxy harness-egress"
+
+sandbox-delete:
+	-docker rm -f harness-egress
+	-docker network rm $(SANDBOX_NET)
+
+verify-sandbox: sandbox
+	cluster/verify-sandbox.sh

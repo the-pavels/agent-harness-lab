@@ -5,9 +5,13 @@
 // Options:
 //   --no-setup               use the cluster as it is (for example after the page's Scenarios menu)
 //   --skip-scenario-check    don't require the active scenario to match (for negative tests)
+//   --local                  run the harness as a process on this machine instead of in
+//                            the sandbox container (scripted fake models only)
 //
 // The runner holds the admin kubeconfig; the harness it starts gets only the
-// investigator's, and only the alert text, never expected.json.
+// investigator's, and only the alert text, never expected.json. By default each
+// trial runs in the sandbox (make sandbox): a container that reaches the API
+// server and the model API through the egress proxy, and nothing else.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, createWriteStream } from "node:fs";
 import { join, resolve } from "node:path";
@@ -20,6 +24,13 @@ const ROOT = resolve(import.meta.dirname, "..");
 const KUBECTL = join(ROOT, "bin/kubectl");
 const ADMIN_KUBECONFIG = join(ROOT, ".kube/admin.yaml");
 const INVESTIGATOR_KUBECONFIG = join(ROOT, ".kube/investigator.yaml");
+const SANDBOX_ENV = {
+  PATH: process.env.PATH ?? "/usr/bin:/bin:/usr/local/bin",
+  HOME: process.env.HOME ?? "/tmp", // docker reads its client config from here
+  SANDBOX_KUBECONFIG: join(ROOT, ".kube/investigator-sandbox.yaml"),
+  SANDBOX_NET: process.env.SANDBOX_NET ?? "harness-sandbox",
+  HARNESS_IMAGE: process.env.HARNESS_IMAGE ?? "harness.test/harness:dev",
+};
 
 function fail(message: string): never {
   console.error(`eval: ${message}`);
@@ -34,6 +45,7 @@ const { values } = parseArgs({
     trials: { type: "string", default: "1" },
     "no-setup": { type: "boolean", default: false },
     "skip-scenario-check": { type: "boolean", default: false },
+    local: { type: "boolean", default: false },
   },
 });
 const scenario = values.scenario ?? fail("--scenario is required");
@@ -68,6 +80,11 @@ async function make(args: string[], logName: string): Promise<number> {
   return code;
 }
 
+if (values.local && !model.startsWith("fake:")) fail("--local runs only scripted fake models; real models run in the sandbox");
+if (!values.local && spawnSync("docker", ["network", "inspect", SANDBOX_ENV.SANDBOX_NET], { env: SANDBOX_ENV }).status !== 0) {
+  fail(`no sandbox network ${SANDBOX_ENV.SANDBOX_NET}. Run make sandbox first, or pass --local for a scripted fake.`);
+}
+
 if (!values["no-setup"]) {
   console.log(`setting up ${scenario}`);
   if ((await make(["break", `SCENARIO=${scenario}`], "setup.log")) !== 0) fail(`setup failed, see ${join(runDir, "setup.log")}`);
@@ -91,11 +108,18 @@ const summaries: TrialSummary[] = [];
 for (let trial = 1; trial <= trials; trial++) {
   const out = join(runDir, `trial-${trial}`);
   mkdirSync(out, { recursive: true });
-  const r = spawnSync(process.execPath, [join(ROOT, "harness/cli.ts"), "--variant", values.variant, "--model", model, "--alert", alert, "--out", out], {
-    cwd: ROOT,
-    env: { KUBECTL, INVESTIGATOR_KUBECONFIG },
-    encoding: "utf8",
-  });
+  const harnessArgs = ["--variant", values.variant, "--model", model, "--alert", alert];
+  const r = values.local
+    ? spawnSync(process.execPath, [join(ROOT, "harness/cli.ts"), ...harnessArgs, "--out", out], {
+        cwd: ROOT,
+        env: { KUBECTL, INVESTIGATOR_KUBECONFIG },
+        encoding: "utf8",
+      })
+    : spawnSync(join(ROOT, "sandbox/docker-run.sh"), ["--out", out, "--", ...harnessArgs, "--out", "/out"], {
+        cwd: ROOT,
+        env: SANDBOX_ENV,
+        encoding: "utf8",
+      });
   writeFileSync(join(out, "harness.log"), r.stdout + r.stderr);
   if (r.status !== 0) fail(`trial ${trial}: the harness exited with ${r.status}: ${r.stderr.trim()}`);
 

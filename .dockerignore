@@ -1,0 +1,5 @@
+# Only the harness image builds from the repo root; keep everything else out of it.
+*
+!package.json
+!package-lock.json
+!harness/

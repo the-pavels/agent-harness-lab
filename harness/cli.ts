@@ -39,11 +39,13 @@ if (!kubectlPath || !kubeconfig) fail("KUBECTL and INVESTIGATOR_KUBECONFIG must 
 function makeModel(spec: string): Model {
   const [kind, name = ""] = spec.split(":", 2);
   if (kind === "fake") {
-    const script = FAKE_SCRIPTS[name];
+    const script = Object.hasOwn(FAKE_SCRIPTS, name) ? FAKE_SCRIPTS[name] : undefined;
     if (!script) fail(`no fake script called "${name}". Known: ${Object.keys(FAKE_SCRIPTS).join(", ")}`);
     return new ScriptedModel(spec, script);
   }
-  // Real models arrive with the container that isolates variant A's passthrough.
+  // A real model only ever runs in the sandbox image (HARNESS_SANDBOX is set
+  // there), because variant A hands it a kubectl passthrough.
+  if (process.env.HARNESS_SANDBOX !== "1") fail(`refusing to run model "${spec}" outside the sandbox. Use make eval (it runs in the container).`);
   return fail(`unknown model "${spec}". Only the scripted fake exists so far (fake:<script>).`);
 }
 
