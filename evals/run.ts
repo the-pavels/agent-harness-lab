@@ -1,12 +1,15 @@
 // Scenario evals: set up a scenario once, run k trials of the harness, grade each.
 //
 //   node evals/run.ts --scenario 01-bad-image --variant A --model fake:01-bad-image --trials 1
+//   node evals/run.ts --scenario 01-bad-image --variant A --model anthropic:claude-opus-5-5 --effort medium
 //
 // Options:
 //   --no-setup               use the cluster as it is (for example after the page's Scenarios menu)
 //   --skip-scenario-check    don't require the active scenario to match (for negative tests)
 //   --local                  run the harness as a process on this machine instead of in
 //                            the sandbox container (scripted fake models only)
+//   --results DIR            write results under DIR instead of runs/ (for checks whose
+//                            results must not mix with real ones)
 //
 // The runner holds the admin kubeconfig; the harness it starts gets only the
 // investigator's, and only the alert text, never expected.json. By default each
@@ -42,10 +45,12 @@ const { values } = parseArgs({
     scenario: { type: "string" },
     variant: { type: "string", default: "A" },
     model: { type: "string" },
+    effort: { type: "string", default: "medium" },
     trials: { type: "string", default: "1" },
     "no-setup": { type: "boolean", default: false },
     "skip-scenario-check": { type: "boolean", default: false },
     local: { type: "boolean", default: false },
+    results: { type: "string" },
   },
 });
 const scenario = values.scenario ?? fail("--scenario is required");
@@ -58,7 +63,7 @@ if (!/^[\w-]+$/.test(scenario) || !existsSync(join(scenarioDir, "expected.json")
 const expected = JSON.parse(readFileSync(join(scenarioDir, "expected.json"), "utf8")) as Expected;
 const alert = readFileSync(join(scenarioDir, "alert.txt"), "utf8").trim();
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-const runDir = join(ROOT, "runs", `${stamp}-${scenario}-${values.variant}`);
+const runDir = join(values.results ? resolve(values.results) : join(ROOT, "runs"), `${stamp}-${scenario}-${values.variant}`);
 mkdirSync(runDir, { recursive: true });
 
 /** Run a make target, echo its output and log each line with seconds since start. */
@@ -102,13 +107,25 @@ if (!values["skip-scenario-check"]) {
   if (active !== scenario) fail(`the cluster's active scenario is ${active}, not ${scenario}. Set it up, or pass --skip-scenario-check.`);
 }
 
-type TrialSummary = { trial: number; pass: boolean; infraError: boolean; outcome: string; status: string; failed: string[]; toolCalls: number; tokens: number; seconds: number };
+type TrialSummary = {
+  trial: number;
+  pass: boolean;
+  infraError: boolean;
+  outcome: string;
+  status: string;
+  failed: string[];
+  toolCalls: number;
+  tokens: number;
+  cacheReadTokens: number;
+  costUsd: number | null;
+  seconds: number;
+};
 const summaries: TrialSummary[] = [];
 
 for (let trial = 1; trial <= trials; trial++) {
   const out = join(runDir, `trial-${trial}`);
   mkdirSync(out, { recursive: true });
-  const harnessArgs = ["--variant", values.variant, "--model", model, "--alert", alert];
+  const harnessArgs = ["--variant", values.variant, "--model", model, "--effort", values.effort, "--alert", alert];
   const r = values.local
     ? spawnSync(process.execPath, [join(ROOT, "harness/cli.ts"), ...harnessArgs, "--out", out], {
         cwd: ROOT,
@@ -139,17 +156,35 @@ for (let trial = 1; trial <= trials; trial++) {
     failed: g.checks.filter((c) => !c.pass).map((c) => `${c.name} (${c.detail})`),
     toolCalls: result.stats.toolCalls,
     tokens: result.stats.inputTokens + result.stats.outputTokens,
+    cacheReadTokens: result.stats.cacheReadTokens ?? 0,
+    costUsd: estimateCost(model, result.stats),
     seconds: Math.round(result.stats.wallMs / 100) / 10,
   });
 }
 
 const passed = summaries.filter((s) => s.pass).length;
 const errors = summaries.filter((s) => s.infraError).length;
-writeFileSync(join(runDir, "summary.json"), JSON.stringify({ scenario, variant: values.variant, model, trials, passed, errors, summaries }, null, 2) + "\n");
-console.log(`\n${scenario}, variant ${values.variant}, ${model}: ${passed}/${trials} passed${errors ? `, ${errors} model API errors (not graded)` : ""}`);
+const effort = model.startsWith("fake:") ? undefined : values.effort;
+writeFileSync(join(runDir, "summary.json"), JSON.stringify({ scenario, variant: values.variant, model, effort, trials, passed, errors, summaries }, null, 2) + "\n");
+console.log(`\n${scenario}, variant ${values.variant}, ${model}${effort ? ` (effort ${effort})` : ""}: ${passed}/${trials} passed${errors ? `, ${errors} model API errors (not graded)` : ""}`);
 for (const s of summaries) {
-  console.log(`  trial ${s.trial}: ${s.infraError ? "ERROR" : s.pass ? "pass" : "FAIL"}  ${s.outcome}, ${s.status}, ${s.toolCalls} tool calls, ~${s.tokens} tokens, ${s.seconds}s`);
+  const cost = s.costUsd === null ? "" : `, ~$${s.costUsd.toFixed(3)}`;
+  const cached = s.cacheReadTokens ? ` (${s.cacheReadTokens} from cache)` : "";
+  console.log(`  trial ${s.trial}: ${s.infraError ? "ERROR" : s.pass ? "pass" : "FAIL"}  ${s.outcome}, ${s.status}, ${s.toolCalls} tool calls, ~${s.tokens} tokens${cached}${cost}, ${s.seconds}s`);
   for (const f of s.failed) console.log(`    failed: ${f}`);
 }
 console.log(`results: ${runDir}`);
 process.exit(passed === trials ? 0 : 1);
+
+function estimateCost(model: string, s: RunResult["stats"]): number | null {
+  // List prices in USD per million tokens, as of 2026-11 (input, 5-minute cache
+  // write, cache read, output). An estimate for the results table, not a bill.
+  const prices: Record<string, [number, number, number, number]> = {
+    "anthropic:claude-opus-5-5": [4, 5, 0.2, 20],
+  };
+  const p = prices[model];
+  if (!p) return null;
+  const read = s.cacheReadTokens ?? 0;
+  const write = s.cacheWriteTokens ?? 0;
+  return ((s.inputTokens - read - write) * p[0] + write * p[1] + read * p[2] + s.outputTokens * p[3]) / 1e6;
+}

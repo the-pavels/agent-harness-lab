@@ -3,7 +3,9 @@
 // a script quote whatever the cluster really returned.
 import { ModelApiError, type Model, type ModelReply, type ModelRequest } from "./model.ts";
 
-export type ScriptedReply = { text?: string; calls?: { name: string; input: unknown }[] } | { fail: string; retryable?: boolean };
+export type ScriptedReply =
+  | { text?: string; calls?: { name: string; input: unknown }[]; stopReason?: string; refusal?: ModelReply["refusal"] }
+  | { fail: string; retryable?: boolean; retryAfterMs?: number };
 export type ScriptStep = ScriptedReply | ((request: ModelRequest) => ScriptedReply);
 
 export class ScriptedModel implements Model {
@@ -28,7 +30,7 @@ export class ScriptedModel implements Model {
     const step = this.steps[index];
     if (!step) throw new ModelApiError(`the script has no reply number ${this.position}`, false);
     const reply = typeof step === "function" ? step(request) : step;
-    if ("fail" in reply) throw new ModelApiError(reply.fail, reply.retryable ?? true);
+    if ("fail" in reply) throw new ModelApiError(reply.fail, reply.retryable ?? true, reply.retryAfterMs);
     const toolCalls = (reply.calls ?? []).map((c) => ({ id: `fake_${this.nextId++}`, name: c.name, input: c.input }));
     const text = reply.text ?? "";
     return {
@@ -36,7 +38,8 @@ export class ScriptedModel implements Model {
       toolCalls,
       // Rough token counts (4 characters per token), so token budgets behave plausibly.
       usage: { inputTokens: Math.ceil(JSON.stringify(request).length / 4), outputTokens: Math.ceil((text.length + JSON.stringify(toolCalls).length) / 4) },
-      stopReason: toolCalls.length ? "tool_use" : "end_turn",
+      stopReason: reply.stopReason ?? (toolCalls.length ? "tool_use" : "end_turn"),
+      ...(reply.refusal ? { refusal: reply.refusal } : {}),
     };
   }
 }

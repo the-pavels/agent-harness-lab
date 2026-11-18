@@ -1,13 +1,16 @@
 // One investigation: alert in, diagnosis and logs out.
 //
 //   node harness/cli.ts --variant A --model fake:01-bad-image --alert "..." --out runs/x
+//   node harness/cli.ts --variant A --model anthropic:claude-opus-5-5 --effort medium ...
 //
-// Environment: KUBECTL (absolute path to kubectl) and INVESTIGATOR_KUBECONFIG.
-// Nothing else is read, so the eval runner can start this with a bare
-// environment, and later inside a container that holds only these two files.
+// Environment: KUBECTL (absolute path to kubectl), INVESTIGATOR_KUBECONFIG, and
+// for real models HARNESS_SANDBOX=1 and MODEL_API_URL (the egress gateway,
+// http://egress:8080 by default). Nothing else is read, and there is no API
+// key here: the gateway adds it. The sandbox image sets all of these.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { AnthropicModel, EFFORTS, type Effort } from "./anthropic.ts";
 import { DEFAULT_LIMITS } from "./budget.ts";
 import { FAKE_SCRIPTS, ScriptedModel } from "./fake.ts";
 import { realKubectl, type Kubectl } from "./kubectl.ts";
@@ -26,11 +29,12 @@ const { values } = parseArgs({
   options: {
     variant: { type: "string", default: "A" },
     model: { type: "string" },
+    effort: { type: "string", default: "medium" },
     alert: { type: "string" },
     out: { type: "string" },
   },
 });
-if (!values.model || !values.alert || !values.out) fail("usage: cli.ts --variant A --model fake:<script> --alert <text> --out <dir>");
+if (!values.model || !values.alert || !values.out) fail("usage: cli.ts --variant A --model fake:<script>|anthropic:<model> [--effort medium] --alert <text> --out <dir>");
 
 const kubectlPath = process.env.KUBECTL;
 const kubeconfig = process.env.INVESTIGATOR_KUBECONFIG;
@@ -46,7 +50,12 @@ function makeModel(spec: string): Model {
   // A real model only ever runs in the sandbox image (HARNESS_SANDBOX is set
   // there), because variant A hands it a kubectl passthrough.
   if (process.env.HARNESS_SANDBOX !== "1") fail(`refusing to run model "${spec}" outside the sandbox. Use make eval (it runs in the container).`);
-  return fail(`unknown model "${spec}". Only the scripted fake exists so far (fake:<script>).`);
+  if (kind === "anthropic" && name) {
+    const effort = values.effort as Effort;
+    if (!EFFORTS.includes(effort)) fail(`--effort must be one of ${EFFORTS.join(", ")}`);
+    return new AnthropicModel({ model: name, baseURL: process.env.MODEL_API_URL ?? "http://egress:8080", effort });
+  }
+  return fail(`unknown model "${spec}". Use fake:<script> or anthropic:<model id>.`);
 }
 
 function makeTools(variant: string, kubectl: Kubectl): ToolSet {

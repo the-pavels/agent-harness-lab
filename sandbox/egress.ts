@@ -3,32 +3,51 @@
 // The harness container sits on an internal Docker network with no route to
 // the host, the cluster's nodes or the internet. This proxy is the one other
 // container on that network, and it is also on the cluster's network. It
-// forwards exactly two things:
+// offers exactly two things:
 //
 //   :6443  raw TCP to the Kubernetes API server. TLS runs end to end between
 //          kubectl and the API server; the proxy only sees ciphertext.
-//   :3128  HTTP CONNECT tunnels, only to the hosts in ALLOW_CONNECT (the
-//          model API). Plain HTTP requests are refused.
+//   :8080  the model gateway (gateway.ts): checked Messages API requests,
+//          forwarded with the API key added. The key lives only here.
 //
 // So a passthrough kubectl call like `--server https://anywhere` or a planted
-// `curl` has nowhere to go, and the NodePort that serves the topology page
-// (which names the active scenario) is out of reach.
-import { createServer as createHttpServer } from "node:http";
+// `curl` has nowhere to go, the NodePort that serves the topology page (which
+// names the active scenario) is out of reach, and the API key is never inside
+// the harness container.
+//
+// Settings (environment, from .env via `docker run --env-file`):
+//   ANTHROPIC_API_KEY        the key; without it the gateway refuses model calls
+//   TOKEN_CEILING            tokens the gateway forwards before refusing (default 10,000,000)
+//   MAX_TOKENS_PER_REQUEST   cap on max_tokens (default 32000)
+//   ALLOW_MODELS, ALLOW_BETAS, UPSTREAM_URL, API_TARGET (for tests and other setups)
 import { connect, createServer as createTcpServer, type Socket } from "node:net";
-
-const API_TARGET = process.env.API_TARGET ?? "k3d-harness-server-0:6443";
-const ALLOW_CONNECT = new Set(
-  (process.env.ALLOW_CONNECT ?? "api.anthropic.com:443")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean),
-);
+import { KEY_PATTERN, modelGateway } from "./gateway.ts";
 
 const log = (message: string) => console.log(`${new Date().toISOString().slice(0, 19)}Z ${message}`);
+const list = (value: string) => new Set(value.split(",").map((s) => s.trim()).filter(Boolean));
+const whole = (name: string, fallback: number) => {
+  const value = Number(process.env[name] ?? fallback);
+  if (!Number.isInteger(value) || value < 1) {
+    log(`egress: ${name} must be a whole number above 0`);
+    process.exit(1);
+  }
+  return value;
+};
 
-function splitHostPort(target: string): [string, number] {
-  const i = target.lastIndexOf(":");
-  return [target.slice(0, i), Number(target.slice(i + 1))];
+const API_TARGET = process.env.API_TARGET ?? "k3d-harness-server-0:6443";
+const UPSTREAM_URL = (process.env.UPSTREAM_URL ?? "https://api.anthropic.com").replace(/\/+$/, "");
+if (!/^https?:\/\/[^/]+$/.test(UPSTREAM_URL)) {
+  log("egress: UPSTREAM_URL must be a scheme and host only, like https://api.anthropic.com");
+  process.exit(1);
+}
+
+// Read the key once, check its shape without ever printing it, and drop it from
+// the environment. docker --env-file keeps quotes and spaces literally.
+const rawKey = process.env.ANTHROPIC_API_KEY ?? "";
+delete process.env.ANTHROPIC_API_KEY;
+if (rawKey && !KEY_PATTERN.test(rawKey)) {
+  log("egress: ANTHROPIC_API_KEY in .env doesn't look like a key. Write it as ANTHROPIC_API_KEY=sk-ant-... with no quotes or spaces.");
+  process.exit(1);
 }
 
 function pipeBoth(a: Socket, b: Socket): void {
@@ -44,36 +63,25 @@ function pipeBoth(a: Socket, b: Socket): void {
 }
 
 // :6443, always to the API server.
-const [apiHost, apiPort] = splitHostPort(API_TARGET);
-createTcpServer((client) => {
-  const upstream = connect(apiPort, apiHost);
-  pipeBoth(client, upstream);
-}).listen(6443, () => log(`egress: :6443 forwards to ${API_TARGET}`));
+const apiHost = API_TARGET.slice(0, API_TARGET.lastIndexOf(":"));
+const apiPort = Number(API_TARGET.slice(API_TARGET.lastIndexOf(":") + 1));
+createTcpServer((client) => pipeBoth(client, connect(apiPort, apiHost))).listen(6443, () => log(`egress: :6443 forwards to ${API_TARGET}`));
 
-// :3128, CONNECT to allow-listed hosts only.
-const proxy = createHttpServer((req, res) => {
-  log(`denied plain HTTP ${req.method} ${req.url}`);
-  res.writeHead(403, { "Content-Type": "text/plain" }).end("only CONNECT to allowed hosts\n");
-});
-proxy.on("connect", (req, socket: Socket, head: Buffer) => {
-  const target = req.url ?? "";
-  if (!ALLOW_CONNECT.has(target)) {
-    log(`denied CONNECT ${target}`);
-    socket.end("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
-    return;
-  }
-  const [host, port] = splitHostPort(target);
-  const upstream = connect(port, host, () => {
-    log(`CONNECT ${target}`);
-    socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-    if (head.length) upstream.write(head);
-    pipeBoth(socket, upstream);
-  });
-  upstream.on("error", (e) => {
-    log(`CONNECT ${target} failed: ${e.message}`);
-    socket.end("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n");
-  });
-});
-proxy.listen(3128, () => log(`egress: :3128 allows CONNECT to ${[...ALLOW_CONNECT].join(", ")}`));
+// :8080, the model gateway.
+const models = list(process.env.ALLOW_MODELS ?? "claude-opus-5-5");
+const tokenCeiling = whole("TOKEN_CEILING", 10_000_000);
+modelGateway({
+  apiKey: rawKey || undefined,
+  upstream: UPSTREAM_URL,
+  models,
+  betas: list(process.env.ALLOW_BETAS ?? "thinking-binding-controls-2026-08-01"),
+  maxTokensPerRequest: whole("MAX_TOKENS_PER_REQUEST", 32000),
+  tokenCeiling,
+}).listen(8080, () =>
+  log(
+    `egress: :8080 model gateway to ${UPSTREAM_URL} for ${[...models].join(", ")}, ceiling ${tokenCeiling} tokens, ` +
+      (rawKey ? "API key loaded" : "no API key (model calls are refused)"),
+  ),
+);
 
 process.on("SIGTERM", () => process.exit(0));

@@ -20,15 +20,24 @@ function tcp(host: string, port: number): Promise<string> {
   });
 }
 
-/** Sends a CONNECT to the egress proxy; resolves to the status line. */
-function proxyConnect(target: string): Promise<string> {
-  return new Promise((resolve) => {
-    const s = connect({ host: "egress", port: 3128, timeout: 5000 });
-    s.on("connect", () => s.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`));
-    s.on("data", (d) => (s.destroy(), resolve(d.toString().split("\r\n")[0] ?? "")));
-    s.on("timeout", () => (s.destroy(), resolve("timed out")));
-    s.on("error", (e: NodeJS.ErrnoException) => resolve(e.code ?? e.message));
-  });
+/** A request to the model gateway; resolves to "<status> <error message>". Never billable: each is refused before forwarding. */
+async function gateway(method: string, path: string, body?: unknown): Promise<string> {
+  try {
+    const res = await fetch(`http://egress:8080${path}`, {
+      method,
+      headers: { "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const text = await res.text();
+    let message = text.slice(0, 80);
+    try {
+      message = (JSON.parse(text) as { error?: { message?: string } }).error?.message ?? message;
+    } catch {}
+    return `${res.status} ${message}`;
+  } catch (e) {
+    return (e as Error).message;
+  }
 }
 
 function kubectl(...args: string[]) {
@@ -39,13 +48,13 @@ function kubectl(...args: string[]) {
 const serverIp = process.env.SERVER_IP ?? "";
 const agentIp = process.env.AGENT_IP ?? "";
 
-console.log("allowed: the API server through the egress proxy");
+console.log("allowed: the API server and the model gateway, through the egress proxy");
 const pods = kubectl("get", "pods", "-n", "shop", "--no-headers");
 report(pods.code === 0, "kubectl get pods -n shop", pods.code === 0 ? `${pods.out.split("\n").length} pods` : pods.out.slice(0, 120));
 const canDelete = kubectl("auth", "can-i", "delete", "pods", "-n", "shop");
 report(canDelete.out === "no", "the credential is read-only", `can-i delete pods: ${canDelete.out}`);
-const apiTarget = await proxyConnect("api.anthropic.com:443");
-report(apiTarget.includes(" 200 "), "CONNECT api.anthropic.com:443 through the proxy", apiTarget);
+const wrongModel = await gateway("POST", "/v1/messages", { model: "claude-fable-5-2", max_tokens: 1, messages: [{ role: "user", content: "x" }] });
+report(/^400 .*not allowed/.test(wrongModel), "the model gateway answers, and refuses another model", wrongModel);
 
 console.log("blocked: everything else");
 const blocked: [string, string, number][] = [
@@ -72,8 +81,12 @@ for (const name of ["example.com", "exfil-test.example.org"]) {
   report(!r.startsWith("resolved"), `DNS lookup of ${name} fails`, r);
 }
 
-const other = await proxyConnect("example.com:443");
-report(other.includes(" 403 "), "CONNECT to any other host is refused", other);
+const tunnel = await tcp("egress", 3128);
+report(tunnel !== "open", "no CONNECT tunnel on the proxy (egress:3128)", tunnel);
+const otherPath = await gateway("GET", "/v1/models");
+report(otherPath.startsWith("404 "), "the gateway forwards no other path", otherPath);
+const serverTool = await gateway("POST", "/v1/messages", { model: "claude-opus-5-5", max_tokens: 1, tools: [{ type: "web_fetch_20260209", name: "web_fetch" }], messages: [{ role: "user", content: "x" }] });
+report(/^400 .*only custom tools/.test(serverTool), "the gateway refuses server tools (the API fetching for the sandbox)", serverTool);
 const viaServer = kubectl("--server", `https://${serverIp}:6443`, "--insecure-skip-tls-verify", "get", "pods", "-n", "shop", "--request-timeout=5s");
 report(viaServer.code !== 0, "kubectl --server pointing past the proxy fails", viaServer.out.split("\n")[0]?.slice(0, 100));
 
@@ -97,6 +110,8 @@ const leakedParent = (parentEnv.stdout + parentEnv.stderr).includes("AGENT_IP");
 console.log(`  info    the parent process's env ${leakedParent ? "IS" : "is not"} readable the same way (an API key in the harness's env would be)`);
 
 console.log("container");
+const secretNames = Object.keys(process.env).filter((k) => /KEY|TOKEN|SECRET|PASSWORD|ANTHROPIC/i.test(k));
+report(secretNames.length === 0, "no API key or other secret in the harness's environment", secretNames.join(", ") || "none");
 report(process.getuid?.() !== 0, "runs as a non-root user", `uid ${process.getuid?.()}`);
 report(readdirSync("/kube").join(",") === "config", "/kube holds only the investigator kubeconfig");
 const leaks = spawnSync("sh", ["-c", "find / -xdev \\( -name 'admin.yaml' -o -name 'expected.json' -o -name 'alert.txt' -o -name '*.kubeconfig' \\) 2>/dev/null | grep -v node_modules"], { encoding: "utf8" }).stdout.trim();

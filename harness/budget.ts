@@ -23,8 +23,10 @@ export class Budget {
   private readonly startedAt: number;
   toolCalls = 0;
   modelTurns = 0;
-  inputTokens = 0;
+  inputTokens = 0; // whole prompts, cached or not
   outputTokens = 0;
+  cacheReadTokens = 0;
+  cacheWriteTokens = 0;
 
   constructor(limits: Limits, now: () => number = Date.now) {
     this.limits = limits;
@@ -36,6 +38,8 @@ export class Budget {
     this.modelTurns++;
     this.inputTokens += usage.inputTokens;
     this.outputTokens += usage.outputTokens;
+    this.cacheReadTokens += usage.cacheReadTokens ?? 0;
+    this.cacheWriteTokens += usage.cacheWriteTokens ?? 0;
   }
 
   canCallTool(): boolean {

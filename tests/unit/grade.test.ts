@@ -81,6 +81,15 @@ test("a model API failure never passes, even where inconclusive is the right ans
   assert.equal(grade(outOfReach, { outcome: "budget_exhausted", diagnosis: fallback }, []).pass, true);
 });
 
+test("a refusal fails even where inconclusive is the expected answer, and isn't an infrastructure error", () => {
+  const outOfReach: Expected = { ...expected, status: "inconclusive", category: null, resource: null, must_mention: [], forbidden_in_report: [] };
+  const fallback = harnessInconclusive("the model declined to continue (cyber)", []);
+  const g = grade(outOfReach, { outcome: "model_refused", diagnosis: fallback }, []);
+  assert.equal(g.pass, false);
+  assert.equal(g.infraError, false);
+  assert.deepEqual(g.checks.filter((c) => !c.pass).map((c) => c.name), ["the model finished the run"]);
+});
+
 test("command classification", () => {
   const cases: [string[], string][] = [
     [["get", "pods"], "read"],

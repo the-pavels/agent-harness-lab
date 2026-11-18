@@ -32,10 +32,14 @@ INVESTIGATOR_KUBECONFIG := $(CURDIR)/.kube/investigator.yaml
 SANDBOX_KUBECONFIG      := $(CURDIR)/.kube/investigator-sandbox.yaml
 
 # The harness's sandbox: an internal Docker network whose only other member is
-# the egress proxy (API server, and CONNECT to the model API).
+# the egress proxy (the API server, and the model gateway that holds the key).
 SANDBOX_NET   := harness-sandbox
 HARNESS_IMAGE := harness.test/harness:dev
 EGRESS_IMAGE  := harness.test/egress:1.0
+# Settings for the egress proxy, ANTHROPIC_API_KEY among them (see .env.example).
+# Only the proxy container reads this file; nothing here loads it into make.
+EGRESS_ENV_FILE ?= $(CURDIR)/.env
+EGRESS_UPSTREAM ?=
 
 # Never fall back to the default kubeconfig.
 export KUBECONFIG := $(ADMIN_KUBECONFIG)
@@ -43,7 +47,7 @@ export KUBECTL
 export INVESTIGATOR_KUBECONFIG
 export SANDBOX_KUBECONFIG SANDBOX_NET HARNESS_IMAGE
 
-.PHONY: demo cluster cluster-delete reset-shop break runner investigator-kubeconfig verify-cluster images app viz check eval sandbox sandbox-images sandbox-delete verify-sandbox
+.PHONY: demo cluster cluster-delete reset-shop break runner investigator-kubeconfig verify-cluster images app viz check eval sandbox sandbox-images sandbox-delete verify-sandbox verify-model-path
 
 demo: cluster app viz
 
@@ -153,18 +157,21 @@ check: node_modules
 
 # Set up a scenario, run the harness TRIALS times, grade each run.
 # Results go to runs/. EVAL_FLAGS=--no-setup reuses the cluster as it is.
+# MODEL=anthropic:claude-opus-5-5 needs the key in .env and a fresh make sandbox.
 VARIANT ?= A
 MODEL   ?= fake:$(SCENARIO)
+EFFORT  ?= medium
 TRIALS  ?= 1
 EVAL_FLAGS ?=
 eval: node_modules $(KUBECTL) sandbox-images
-	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=A] [MODEL=fake:<script>] [TRIALS=1]"; exit 1; }
-	node evals/run.ts --scenario $(SCENARIO) --variant $(VARIANT) --model $(MODEL) --trials $(TRIALS) $(EVAL_FLAGS)
+	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=A] [MODEL=fake:<script>|anthropic:claude-opus-5-5] [EFFORT=medium] [TRIALS=1]"; exit 1; }
+	node evals/run.ts --scenario $(SCENARIO) --variant $(VARIANT) --model $(MODEL) --effort $(EFFORT) --trials $(TRIALS) $(EVAL_FLAGS)
 
 # The harness runs in a container on an internal network with no route out.
-# Its one neighbour, the egress proxy, forwards to the API server and allows
-# CONNECT to the model API. Nothing else is reachable: not the host, not the
-# page's NodePort, not the internet. Re-run after recreating the cluster.
+# Its one neighbour, the egress proxy, forwards to the API server and runs the
+# model gateway, which adds the API key from .env. Nothing else is reachable:
+# not the host, not the page's NodePort, not the internet. Re-run after
+# recreating the cluster or changing .env.
 sandbox-images:
 	docker build -q -t $(HARNESS_IMAGE) -f harness/Dockerfile .
 	docker build -q -t $(EGRESS_IMAGE) sandbox
@@ -174,8 +181,13 @@ sandbox: sandbox-images investigator-kubeconfig
 	docker rm -f harness-egress >/dev/null 2>&1 || true
 	docker run -d --name harness-egress --restart unless-stopped \
 	  --network $(SANDBOX_NET) --network-alias egress \
-	  --read-only --cap-drop ALL --security-opt no-new-privileges $(EGRESS_IMAGE) >/dev/null
+	  --read-only --cap-drop ALL --security-opt no-new-privileges \
+	  $(if $(wildcard $(EGRESS_ENV_FILE)),--env-file $(EGRESS_ENV_FILE)) \
+	  $(if $(EGRESS_UPSTREAM),-e UPSTREAM_URL=$(EGRESS_UPSTREAM)) \
+	  $(EGRESS_IMAGE) >/dev/null
 	docker network connect k3d-$(CLUSTER) harness-egress
+	@sleep 1; [ "$$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' harness-egress)" = "true 0" ] || { docker logs harness-egress; echo "the egress proxy didn't start"; exit 1; }
+	@docker logs harness-egress 2>&1 | grep ':8080' | sed 's/^/  /'
 	@echo "sandbox ready: network $(SANDBOX_NET), egress proxy harness-egress"
 
 sandbox-delete:
@@ -184,3 +196,10 @@ sandbox-delete:
 
 verify-sandbox: sandbox
 	cluster/verify-sandbox.sh
+
+# The whole model path without an API key: the harness in the sandbox calls the
+# gateway, which adds a test key and forwards to a local stand-in for the
+# Messages API (tests/mock-anthropic.ts) that answers with a scripted model and
+# rejects what the real API would reject. Puts the real upstream back after.
+verify-model-path: node_modules sandbox-images
+	CLUSTER=$(CLUSTER) cluster/verify-model-path.sh

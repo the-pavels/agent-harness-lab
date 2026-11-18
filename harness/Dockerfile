@@ -18,6 +18,7 @@ COPY package.json ./
 COPY harness ./harness
 ENV KUBECTL=/usr/local/bin/kubectl \
     INVESTIGATOR_KUBECONFIG=/kube/config \
-    HARNESS_SANDBOX=1
+    HARNESS_SANDBOX=1 \
+    MODEL_API_URL=http://egress:8080
 USER 10001:10001
 ENTRYPOINT ["node", "harness/cli.ts"]

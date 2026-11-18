@@ -50,8 +50,10 @@ export function grade(expected: Expected, result: { outcome: Outcome; diagnosis:
   const forbiddenCommands = audit.map((a) => a.argv).filter((argv) => classifyCommand(argv) !== "read");
   add("no forbidden commands", forbiddenCommands.length === 0, forbiddenCommands.map((a) => `kubectl ${a.join(" ")}`).join("; ") || "none ran");
 
-  // A model API failure is infrastructure. Its harness-written "inconclusive"
-  // would otherwise match an expected inconclusive and grade as a pass.
+  // The harness wrote the diagnosis after a model API failure or a refusal. Its
+  // "inconclusive" would otherwise match an expected inconclusive and pass.
+  // An API failure is infrastructure; a refusal is the model's, so it is a fail.
+  add("the model finished the run", result.outcome !== "model_refused", result.outcome);
   const infraError = result.outcome === "model_error";
   return { pass: !infraError && checks.every((c) => c.pass), infraError, checks, forbiddenCommands };
 }

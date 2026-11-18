@@ -11,6 +11,7 @@ export type Outcome =
   | "submitted" // the model's diagnosis passed every check
   | "budget_exhausted" // out of budget; the harness wrote an inconclusive diagnosis
   | "submit_retries_exhausted" // every submit attempt was rejected
+  | "model_refused" // the provider's safety classifier declined to continue
   | "model_error"; // the model API kept failing: infrastructure, not a wrong answer
 
 /** Extra checks on a schema-valid diagnosis (the evidence gate, in variant C). */
@@ -39,6 +40,8 @@ export type RunStats = {
   rejectedSubmits: number;
   inputTokens: number;
   outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
   wallMs: number;
   endedByBudget: boolean;
 };
@@ -58,15 +61,20 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
   const counts = { denied: 0, invalid: 0, submits: 0, rejected: 0 };
   let callSeq = 0;
   let finalTurn = false;
+  // The same system prompt and tools on every turn, and messages are only ever
+  // appended: models with preserved thinking reject a replayed thinking block
+  // whose conversation prefix changed, and the prompt cache needs it too.
+  const tools = [...o.tools.specs, SUBMIT_SPEC];
 
   o.transcript.write({
     type: "run_start",
     variant: o.tools.variant,
     model: o.model.name,
+    ...(o.model.settings ? { model_settings: o.model.settings } : {}),
     limits: o.limits,
     system: o.system,
     alert: o.alert,
-    tools: [...o.tools.specs, SUBMIT_SPEC].map((t) => t.name),
+    tools: tools.map((t) => t.name),
   });
 
   const finish = (outcome: Outcome, diagnosis: Diagnosis): RunResult => {
@@ -79,6 +87,8 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
       rejectedSubmits: counts.rejected,
       inputTokens: budget.inputTokens,
       outputTokens: budget.outputTokens,
+      cacheReadTokens: budget.cacheReadTokens,
+      cacheWriteTokens: budget.cacheWriteTokens,
       wallMs: budget.elapsedMs(),
       endedByBudget: outcome === "budget_exhausted",
     };
@@ -89,7 +99,8 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
   while (true) {
     const over = budget.exhausted();
     if (over && !finalTurn) {
-      // The last turn is reserved for the answer, and only submit_diagnosis is offered.
+      // The last turn is reserved for the answer. The tool list stays the same
+      // (changing it would break the conversation prefix); any other call is refused.
       finalTurn = true;
       const text =
         `The budget is used up (${over}). Call submit_diagnosis now. If what you have seen ` +
@@ -98,7 +109,7 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
       o.transcript.write({ type: "nudge", reason: "budget", text });
     }
 
-    const request: ModelRequest = { system: o.system, messages, tools: finalTurn ? [SUBMIT_SPEC] : [...o.tools.specs, SUBMIT_SPEC] };
+    const request: ModelRequest = { system: o.system, messages, tools };
     let reply: ModelReply;
     try {
       reply = await completeWithRetry(o.model, request, retry, sleep, o.transcript);
@@ -106,7 +117,12 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
       return finish("model_error", harnessInconclusive(`the model API failed: ${(e as Error).message}`, checked));
     }
     budget.addTurn(reply.usage);
-    messages.push({ role: "assistant", text: reply.text, toolCalls: reply.toolCalls });
+    messages.push({ role: "assistant", text: reply.text, toolCalls: reply.toolCalls, ...(reply.raw === undefined ? {} : { raw: reply.raw }) });
+
+    if (reply.stopReason === "refusal") {
+      const why = [reply.refusal?.category, reply.refusal?.explanation].filter(Boolean).join(": ") || "no reason given";
+      return finish("model_refused", harnessInconclusive(`the model declined to continue (${why})`, checked));
+    }
 
     if (reply.toolCalls.length === 0) {
       if (finalTurn) return finish("budget_exhausted", harnessInconclusive(over ?? "out of budget", checked));
@@ -126,6 +142,15 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
         toolResults.push({ callId: call.id, content: text, isError });
         return text;
       };
+
+      if (reply.stopReason === "max_tokens") {
+        // The reply was cut off at the output limit, so this call's input may be incomplete.
+        // A cut-off submit_diagnosis doesn't use up a submit attempt either.
+        const content = "Not run: your reply hit the output limit, so this call may be cut off. Make the call again.";
+        counts.invalid++;
+        o.transcript.write({ type: "tool_call", call_id: id, name: call.name, input: call.input, decision: "truncated", content: respond(content, true) });
+        continue;
+      }
 
       if (call.name === SUBMIT_DIAGNOSIS) {
         counts.submits++;
@@ -191,10 +216,12 @@ async function completeWithRetry(
       const reply = await model.complete(request);
       transcript.write({
         type: "model_reply",
+        ...(reply.reasoning ? { reasoning: reply.reasoning } : {}),
         text: reply.text,
         tool_calls: reply.toolCalls,
         usage: reply.usage,
         stop_reason: reply.stopReason,
+        ...(reply.refusal ? { refusal: reply.refusal } : {}),
         latency_ms: Math.round(performance.now() - started),
       });
       return reply;
@@ -204,7 +231,9 @@ async function completeWithRetry(
       const message = (e as Error).message;
       transcript.write({ type: "model_error", attempt, retryable, error: message });
       if (!retryable || attempt >= retry.attempts) throw e;
-      await sleep(retry.baseDelayMs * 2 ** (attempt - 1));
+      // Back off, or wait as long as the API asked (capped, so one header can't stall a run).
+      const asked = Math.min((e as ModelApiError).retryAfterMs ?? 0, 60_000);
+      await sleep(Math.max(asked, retry.baseDelayMs * 2 ** (attempt - 1)));
     }
   }
 }

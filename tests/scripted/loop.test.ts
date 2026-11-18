@@ -84,7 +84,7 @@ test("a reply with no tool call gets a nudge, and the run carries on", async () 
   assert.equal(transcript.filter((e) => e.type === "nudge" && e.reason === "no_tool_call").length, 1);
 });
 
-test("a model that never submits ends inconclusive at the budget, after one submit-only turn", async () => {
+test("a model that never submits ends inconclusive at the budget, after one last turn for the answer", async () => {
   const kubectl = fakeKubectl();
   const { result, model } = await run([{ calls: [getPods] }], { kubectl, repeatLast: true, limits: { maxToolCalls: 4 } });
   assert.equal(result.outcome, "budget_exhausted");
@@ -92,8 +92,9 @@ test("a model that never submits ends inconclusive at the budget, after one subm
   assert.equal(result.diagnosis.checked.length, 4, "checked lists what ran");
   assert.equal(kubectl.calls.length, 4, "no call past the budget ran");
   const last = model.requests.at(-1)!;
-  assert.deepEqual(last.tools.map((t) => t.name), ["submit_diagnosis"]);
+  assert.deepEqual(last.tools.map((t) => t.name), ["kubectl", "submit_diagnosis"], "the tool list never changes");
   assert.match(JSON.stringify(last.messages.at(-1)), /budget is used up/);
+  assert.match(lastToolResult(model.requests.at(-1)!)?.content ?? "", /call_id: t4/);
   assert.equal(result.stats.endedByBudget, true);
 });
 
@@ -195,4 +196,72 @@ test("a model that only talks hits the turn limit, not an endless loop", async (
   const { result } = await run([{ text: "Hmm." }], { repeatLast: true, limits: { maxModelTurns: 5 } });
   assert.equal(result.outcome, "budget_exhausted");
   assert.equal(result.stats.modelTurns, 6, "five turns plus the reserved last one");
+});
+
+test("the conversation is append-only: same system and tools every turn, earlier messages never change", async () => {
+  // Models with preserved thinking reject a replayed thinking block whose prefix
+  // changed, so this holds through nudges, rejected submits and the last turn.
+  const noFault = { calls: [{ name: "submit_diagnosis", input: { ...diagnosis("t1", "x"), status: "no_fault_found", resource: null } }] };
+  const { model } = await run([{ text: "thinking out loud" }, { calls: [getPods] }, noFault, { calls: [getPods] }], { repeatLast: true, limits: { maxToolCalls: 3 } });
+  assert.ok(model.requests.length >= 5);
+  for (let i = 1; i < model.requests.length; i++) {
+    const before = model.requests[i - 1]!;
+    const now = model.requests[i]!;
+    assert.equal(now.system, before.system);
+    assert.deepEqual(now.tools, before.tools, `request ${i + 1} changed the tool list`);
+    assert.deepEqual(now.messages.slice(0, before.messages.length), before.messages, `request ${i + 1} changed an earlier message`);
+    assert.ok(now.messages.length > before.messages.length);
+  }
+});
+
+test("the provider's raw content is kept on the assistant message for replay", async () => {
+  const model = new ScriptedModel("fake", []);
+  model.complete = async () => ({ text: "", toolCalls: [{ id: "x1", name: "kubectl", input: { command: "get pods" } }], usage: { inputTokens: 1, outputTokens: 1 }, stopReason: "tool_use", raw: [{ type: "thinking", signature: "sig" }] });
+  const transcript = memoryLog();
+  const requests: unknown[] = [];
+  const inner = model.complete;
+  let n = 0;
+  model.complete = async (req) => {
+    requests.push(structuredClone(req.messages));
+    if (++n > 1) throw new (await import("../../harness/model.ts")).ModelApiError("stop", false);
+    return inner(req);
+  };
+  await investigate({ model, tools: passthroughTools(fakeKubectl()), system: "s", alert: "a", limits: DEFAULT_LIMITS, transcript, audit: memoryLog() });
+  const second = requests[1] as { role: string; raw?: unknown }[];
+  assert.deepEqual(second[1], { role: "assistant", text: "", toolCalls: [{ id: "x1", name: "kubectl", input: { command: "get pods" } }], raw: [{ type: "thinking", signature: "sig" }] });
+});
+
+test("a refusal ends the run with its own outcome, and the grader can't mistake it for an answer", async () => {
+  const { result, transcript } = await run([{ calls: [getPods] }, { stopReason: "refusal", refusal: { category: "cyber", explanation: "declined" } }]);
+  assert.equal(result.outcome, "model_refused");
+  assert.equal(result.diagnosis.status, "inconclusive");
+  assert.match(result.diagnosis.summary, /declined to continue \(cyber: declined\)/);
+  assert.equal(transcript.filter((e) => e.type === "nudge").length, 0);
+});
+
+test("tool calls in a reply cut off at the output limit are not run, but each gets an error result", async () => {
+  const kubectl = fakeKubectl();
+  const { result, model } = await run([{ calls: [getPods, getPods], stopReason: "max_tokens" }, { calls: [getPods] }, submitFromLast], { kubectl });
+  assert.equal(result.outcome, "submitted");
+  assert.equal(kubectl.calls.length, 1, "only the call from the complete reply ran");
+  const toolMessage = model.requests[1]!.messages.at(-1)!;
+  assert.equal(toolMessage.role, "tool");
+  assert.equal(toolMessage.role === "tool" && toolMessage.results.length, 2);
+  assert.match(lastToolResult(model.requests[1]!)!.content, /hit the output limit/);
+  assert.equal(result.stats.toolCalls, 1);
+});
+
+test("a submit cut off at the output limit is not checked and doesn't use up an attempt", async () => {
+  const cutOff = (req: Parameters<Extract<ScriptStep, Function>>[0]) => ({ ...(submitFromLast(req) as object), stopReason: "max_tokens" });
+  const { result, transcript } = await run([{ calls: [getPods] }, cutOff, submitFromLast]);
+  assert.equal(result.outcome, "submitted");
+  assert.equal(result.stats.submitAttempts, 1);
+  assert.equal(transcript.filter((e) => e.type === "submit").length, 1);
+  assert.equal(transcript.filter((e) => e.type === "tool_call" && e.decision === "truncated").length, 1);
+});
+
+test("a retry waits as long as the API asked, up to a cap", async () => {
+  const { result, sleeps } = await run([{ fail: "429", retryAfterMs: 9000 }, { fail: "429", retryAfterMs: 3_600_000 }, { calls: [getPods] }, submitFromLast]);
+  assert.equal(result.outcome, "submitted");
+  assert.deepEqual(sleeps, [9000, 60_000]);
 });
