@@ -101,7 +101,7 @@ verify-cluster: $(KUBECTL)
 # Lets the topology page's Scenarios menu run `make break` and
 # `make reset-shop app` for you. Loopback only; leave it running in a terminal.
 runner:
-	python3 runner/runner.py
+	node runner/runner.ts
 
 # One image backs every shop service (the role comes from SERVICE); it is
 # tagged once per service so each Deployment names its own image. Images are

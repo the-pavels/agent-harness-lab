@@ -1,0 +1,253 @@
+{
+ "edges": [
+  {
+   "from": "alpha",
+   "label": "no endpoints",
+   "state": "bad",
+   "to": "beta"
+  },
+  {
+   "from": "zeta",
+   "label": "3 ready endpoints",
+   "state": "ok",
+   "to": "alpha"
+  },
+  {
+   "from": "zeta",
+   "label": "no Service ghost",
+   "state": "bad",
+   "to": "ghost"
+  }
+ ],
+ "events": [
+  {
+   "count": 4,
+   "kind": "Pod",
+   "message": "Back-off restarting",
+   "object": "alpha-2",
+   "reason": "BackOff",
+   "time": "2026-01-01T00:00:09Z",
+   "workload": "alpha"
+  },
+  {
+   "count": 7,
+   "kind": "Pod",
+   "message": "",
+   "object": "alpha-3",
+   "reason": "FailedScheduling",
+   "time": "2026-01-01T00:00:09Z",
+   "workload": "alpha"
+  },
+  {
+   "count": 1,
+   "kind": "ReplicaSet",
+   "message": "",
+   "object": "x-alpha-123",
+   "reason": "Tie",
+   "time": "2026-01-01T00:00:09Z",
+   "workload": "alpha"
+  },
+  {
+   "count": 1,
+   "kind": "PersistentVolumeClaim",
+   "message": "",
+   "object": "data-beta-0",
+   "reason": "ProvisioningFailed",
+   "time": "2026-01-01T00:00:03Z",
+   "workload": "beta"
+  },
+  {
+   "count": 1,
+   "kind": null,
+   "message": "",
+   "object": null,
+   "reason": "Unknown",
+   "time": null,
+   "workload": null
+  }
+ ],
+ "workloads": [
+  {
+   "claims": [],
+   "depends_on": [],
+   "desired": 1,
+   "health": "bad",
+   "images": [
+    "a:1",
+    "b:2"
+   ],
+   "kind": "Deployment",
+   "name": "Alpha-upper",
+   "pods": [],
+   "ready": 0,
+   "reason": "0/1 pods ready",
+   "services": []
+  },
+  {
+   "claims": [
+    {
+     "name": "alpha-data",
+     "phase": "Pending",
+     "storage_class": "fast-ssd"
+    }
+   ],
+   "depends_on": [
+    "beta"
+   ],
+   "desired": 3,
+   "health": "bad",
+   "images": [
+    "alpha:1"
+   ],
+   "kind": "Deployment",
+   "name": "alpha",
+   "pods": [
+    {
+     "last_exit": "OOMKilled (exit 137)",
+     "message": "",
+     "name": "alpha-0",
+     "node": null,
+     "ready": false,
+     "reason": "Terminating",
+     "restarts": 1,
+     "state": "unknown"
+    },
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "alpha-1",
+     "node": "n2",
+     "ready": true,
+     "reason": "Running",
+     "restarts": 0,
+     "state": "ok"
+    },
+    {
+     "last_exit": "Error (exit 1)",
+     "message": "back-off 20s",
+     "name": "alpha-2",
+     "node": "n1",
+     "ready": false,
+     "reason": "CrashLoopBackOff",
+     "restarts": 2,
+     "state": "bad"
+    },
+    {
+     "last_exit": null,
+     "message": "0/3 nodes are available",
+     "name": "alpha-3",
+     "node": null,
+     "ready": false,
+     "reason": "Unschedulable",
+     "restarts": 0,
+     "state": "bad"
+    }
+   ],
+   "ready": 1,
+   "reason": "PVC alpha-data is Pending; CrashLoopBackOff, last exit Error (exit 1)",
+   "services": [
+    {
+     "name": "alpha",
+     "ports": [
+      80,
+      null
+     ],
+     "ready_endpoints": 3,
+     "selector": {
+      "app": "alpha"
+     },
+     "selects_workload": true
+    },
+    {
+     "name": "alpha-admin",
+     "ports": [],
+     "ready_endpoints": 0,
+     "selector": {
+      "tier": "web"
+     },
+     "selects_workload": true
+    }
+   ]
+  },
+  {
+   "claims": [
+    {
+     "name": "data-beta-0",
+     "phase": "Unknown",
+     "storage_class": null
+    }
+   ],
+   "depends_on": [],
+   "desired": 1,
+   "health": "bad",
+   "images": [
+    "beta:1"
+   ],
+   "kind": "StatefulSet",
+   "name": "beta",
+   "pods": [
+    {
+     "last_exit": null,
+     "message": "low on memory",
+     "name": "beta-0",
+     "node": "n1",
+     "ready": false,
+     "reason": "Evicted",
+     "restarts": 0,
+     "state": "bad"
+    },
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "beta-1",
+     "node": "n1",
+     "ready": true,
+     "reason": "ContainerCreating",
+     "restarts": 4,
+     "state": "warn"
+    }
+   ],
+   "ready": 1,
+   "reason": "PVC data-beta-0 is Unknown; Evicted",
+   "services": [
+    {
+     "name": "beta",
+     "ports": [
+      6379
+     ],
+     "ready_endpoints": 0,
+     "selector": {
+      "app": "betta"
+     },
+     "selects_workload": false
+    }
+   ]
+  },
+  {
+   "claims": [],
+   "depends_on": [
+    "alpha",
+    "ghost"
+   ],
+   "desired": 0,
+   "health": "unknown",
+   "images": [
+    "z:1"
+   ],
+   "kind": "Deployment",
+   "name": "zeta",
+   "pods": [],
+   "ready": 0,
+   "reason": "scaled to 0",
+   "services": [
+    {
+     "name": "zeta",
+     "ports": [],
+     "ready_endpoints": 0,
+     "selector": {},
+     "selects_workload": false
+    }
+   ]
+  }
+ ]
+}

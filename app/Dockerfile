@@ -1,6 +1,6 @@
-FROM python:3.13-alpine
+FROM node:26.13.1-alpine3.24
 WORKDIR /app
-COPY app.py ./
+COPY app.ts ./
 USER 10001
 EXPOSE 8080
-CMD ["python3", "-u", "app.py"]
+CMD ["node", "app.ts"]

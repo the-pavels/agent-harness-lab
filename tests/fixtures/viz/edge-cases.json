@@ -1,0 +1,57 @@
+{
+  "deployments": [
+    {
+      "metadata": { "name": "zeta", "annotations": { "shop.test/depends-on": " alpha , ghost,," } },
+      "spec": { "replicas": 0, "selector": { "matchLabels": { "app": "zeta" } }, "template": { "metadata": { "labels": { "app": "zeta" } }, "spec": { "containers": [ { "image": "z:1" } ] } } }
+    },
+    {
+      "metadata": { "name": "Alpha-upper" },
+      "spec": { "selector": { "matchLabels": {} }, "template": { "metadata": {}, "spec": { "containers": [ { "image": "a:1" }, { "image": "b:2" } ] } } }
+    },
+    {
+      "metadata": { "name": "alpha", "annotations": { "shop.test/depends-on": "beta" } },
+      "spec": { "replicas": 3, "selector": { "matchLabels": { "app": "alpha" } }, "template": { "metadata": { "labels": { "app": "alpha", "tier": "web" } }, "spec": { "containers": [ { "image": "alpha:1" } ], "volumes": [ { "name": "x", "persistentVolumeClaim": { "claimName": "alpha-data" } }, { "name": "y", "emptyDir": {} } ] } } }
+    }
+  ],
+  "statefulsets": [
+    {
+      "metadata": { "name": "beta" },
+      "spec": { "replicas": 1, "selector": { "matchLabels": { "app": "beta" } }, "template": { "metadata": { "labels": { "app": "beta" } }, "spec": { "containers": [ { "image": "beta:1" } ] } }, "volumeClaimTemplates": [ { "metadata": { "name": "data" } } ] }
+    }
+  ],
+  "pods": [
+    { "metadata": { "name": "alpha-2", "labels": { "app": "alpha" } }, "spec": { "nodeName": "n1" }, "status": { "phase": "Running", "conditions": [ { "type": "Ready", "status": "False", "message": "containers with unready status: [app]" } ], "containerStatuses": [ { "restartCount": 2, "state": { "waiting": { "reason": "CrashLoopBackOff", "message": "back-off 20s" } }, "lastState": { "terminated": { "exitCode": 1 } } } ] } },
+    { "metadata": { "name": "alpha-1", "labels": { "app": "alpha" } }, "spec": { "nodeName": "n2" }, "status": { "phase": "Running", "conditions": [ { "type": "Ready", "status": "True" } ], "containerStatuses": [ { "restartCount": 0, "state": { "running": {} } } ] } },
+    { "metadata": { "name": "alpha-3", "labels": { "app": "alpha" } }, "spec": {}, "status": { "phase": "Pending", "conditions": [ { "type": "PodScheduled", "status": "False", "reason": "", "message": "0/3 nodes are available" } ], "containerStatuses": null } },
+    { "metadata": { "name": "alpha-0", "labels": { "app": "alpha" }, "deletionTimestamp": "2026-01-01T00:00:00Z" }, "spec": {}, "status": { "phase": "Running", "containerStatuses": [ { "restartCount": 1, "lastState": { "terminated": { "reason": "OOMKilled", "exitCode": 137 } } } ] } },
+    { "metadata": { "name": "beta-0", "labels": { "app": "beta" } }, "spec": { "nodeName": "n1" }, "status": { "phase": "Failed", "reason": "Evicted", "message": "low on memory", "conditions": [ { "type": "Ready", "status": "False" } ] } },
+    { "metadata": { "name": "beta-1", "labels": { "app": "beta" } }, "spec": { "nodeName": "n1" }, "status": { "phase": "Running", "conditions": [ { "type": "Ready", "status": "True" } ], "containerStatuses": [ { "restartCount": 3, "state": { "running": {} } }, { "restartCount": 1, "state": { "waiting": { "reason": "ContainerCreating" } } } ] } },
+    { "metadata": { "name": "stray" }, "spec": {}, "status": {} }
+  ],
+  "services": [
+    { "metadata": { "name": "alpha" }, "spec": { "selector": { "app": "alpha" }, "ports": [ { "port": 80 }, { "name": "noport" } ] } },
+    { "metadata": { "name": "alpha-admin" }, "spec": { "selector": { "tier": "web" } } },
+    { "metadata": { "name": "beta" }, "spec": { "selector": { "app": "betta" }, "ports": [ { "port": 6379 } ] } },
+    { "metadata": { "name": "zeta" }, "spec": { "selector": null } },
+    { "metadata": { "name": "headless" }, "spec": {} }
+  ],
+  "slices": [
+    { "metadata": { "name": "alpha-a", "labels": { "kubernetes.io/service-name": "alpha" } }, "endpoints": [ { "addresses": [ "10.0.0.1" ], "conditions": { "ready": true } }, { "addresses": [ "10.0.0.2", "10.0.0.3" ] }, { "addresses": [ "10.0.0.4" ], "conditions": { "ready": false } }, { "conditions": {} } ] },
+    { "metadata": { "name": "alpha-b", "labels": { "kubernetes.io/service-name": "alpha" } }, "endpoints": null },
+    { "metadata": { "name": "unlabelled" }, "endpoints": [ { "addresses": [ "10.0.0.9" ] } ] },
+    { "metadata": { "name": "beta-a", "labels": { "kubernetes.io/service-name": "beta" } } }
+  ],
+  "pvcs": [
+    { "metadata": { "name": "alpha-data" }, "spec": { "storageClassName": "fast-ssd" }, "status": { "phase": "Pending" } },
+    { "metadata": { "name": "data-beta-0" }, "spec": {}, "status": {} },
+    { "metadata": { "name": "data-betamax-0" }, "spec": {} }
+  ],
+  "events": [
+    { "metadata": { "name": "e1", "creationTimestamp": "2026-01-01T00:00:05Z" }, "type": "Warning", "reason": "BackOff", "message": "  Back-off restarting  \n", "count": 4, "lastTimestamp": "2026-01-01T00:00:09Z", "involvedObject": { "kind": "Pod", "name": "alpha-2" } },
+    { "metadata": { "name": "e2", "creationTimestamp": "2026-01-01T00:00:01Z" }, "type": "Normal", "reason": "Pulled", "involvedObject": { "kind": "Pod", "name": "alpha-1" } },
+    { "metadata": { "name": "e3", "creationTimestamp": "2026-01-01T00:00:02Z" }, "type": "Warning", "reason": "FailedScheduling", "eventTime": "2026-01-01T00:00:09Z", "series": { "count": 7 }, "involvedObject": { "kind": "Pod", "name": "alpha-3" } },
+    { "metadata": { "name": "e4" }, "type": "Warning", "reason": "Unknown", "lastTimestamp": null, "involvedObject": {} },
+    { "metadata": { "name": "e5", "creationTimestamp": "2026-01-01T00:00:03Z" }, "type": "Warning", "reason": "ProvisioningFailed", "message": null, "count": 0, "series": null, "involvedObject": { "kind": "PersistentVolumeClaim", "name": "data-beta-0" } },
+    { "metadata": { "name": "e6", "creationTimestamp": "2026-01-01T00:00:09Z" }, "type": "Warning", "reason": "Tie", "involvedObject": { "kind": "ReplicaSet", "name": "x-alpha-123" } }
+  ]
+}

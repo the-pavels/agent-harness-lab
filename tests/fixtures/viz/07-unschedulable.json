@@ -1,0 +1,1796 @@
+{
+  "deployments": [
+    {
+      "metadata": {
+        "annotations": {
+          "shop.test/depends-on": "redis"
+        },
+        "name": "cart"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "cart"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "cart",
+              "app.kubernetes.io/part-of": "shop"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "shop.test/cart:1.0"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "annotations": {},
+        "name": "catalog"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "catalog"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "catalog",
+              "app.kubernetes.io/part-of": "shop"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "shop.test/catalog:1.0"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "annotations": {
+          "shop.test/depends-on": "payments,redis"
+        },
+        "name": "checkout"
+      },
+      "spec": {
+        "replicas": 3,
+        "selector": {
+          "matchLabels": {
+            "app": "checkout"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "checkout",
+              "app.kubernetes.io/part-of": "shop"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "shop.test/checkout:1.0"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "annotations": {
+          "shop.test/depends-on": "catalog,cart,checkout"
+        },
+        "name": "frontend"
+      },
+      "spec": {
+        "replicas": 2,
+        "selector": {
+          "matchLabels": {
+            "app": "frontend"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "frontend",
+              "app.kubernetes.io/part-of": "shop"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "shop.test/frontend:1.0"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "annotations": {
+          "shop.test/depends-on": "frontend"
+        },
+        "name": "loadgen"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "loadgen"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "loadgen",
+              "app.kubernetes.io/part-of": "shop"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "shop.test/loadgen:1.0"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "annotations": {},
+        "name": "payments"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "payments"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "payments",
+              "app.kubernetes.io/part-of": "shop"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "shop.test/payments:1.0"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "events": [
+    {
+      "eventTime": "2026-11-18T12:33:57.917301Z",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "cart-6c474c7c98-9j455"
+      },
+      "message": "0/3 nodes are available: 3 Insufficient memory. no new claims to deallocate, preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "cart-6c474c7c98-9j455.18e923c0e806beec"
+      },
+      "reason": "FailedScheduling",
+      "type": "Warning"
+    },
+    {
+      "eventTime": "2026-11-18T12:33:59.888153Z",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "cart-6c474c7c98-9j455"
+      },
+      "message": "0/3 nodes are available: 3 Insufficient memory. no new claims to deallocate, preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:59Z",
+        "name": "cart-6c474c7c98-9j455.18e923c15d7f927b"
+      },
+      "reason": "FailedScheduling",
+      "type": "Warning"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "ReplicaSet",
+        "name": "cart-6c474c7c98"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Created pod: cart-6c474c7c98-9j455",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "cart-6c474c7c98.18e923c0e8020138"
+      },
+      "reason": "SuccessfulCreate",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Deployment",
+        "name": "cart"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Scaled up replica set cart-6c474c7c98 from 0 to 1",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "cart.18e923c0e7ab5347"
+      },
+      "reason": "ScalingReplicaSet",
+      "type": "Normal"
+    },
+    {
+      "eventTime": "2026-11-18T12:33:57.922146Z",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "catalog-7847c485cf-bnks9"
+      },
+      "message": "Successfully assigned shop/catalog-7847c485cf-bnks9 to k3d-harness-agent-1",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "catalog-7847c485cf-bnks9.18e923c0e850b896"
+      },
+      "reason": "Scheduled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "catalog-7847c485cf-bnks9"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container image \"shop.test/catalog:1.0\" already present on machine and can be accessed by the pod",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "catalog-7847c485cf-bnks9.18e923c0fec52597"
+      },
+      "reason": "Pulled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "catalog-7847c485cf-bnks9"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container created",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "catalog-7847c485cf-bnks9.18e923c0ffa830cd"
+      },
+      "reason": "Created",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "catalog-7847c485cf-bnks9"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container started",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "catalog-7847c485cf-bnks9.18e923c101e488fc"
+      },
+      "reason": "Started",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "ReplicaSet",
+        "name": "catalog-7847c485cf"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Created pod: catalog-7847c485cf-bnks9",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "catalog-7847c485cf.18e923c0e8279ef0"
+      },
+      "reason": "SuccessfulCreate",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Deployment",
+        "name": "catalog"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Scaled up replica set catalog-7847c485cf from 0 to 1",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "catalog.18e923c0e7f8ef9a"
+      },
+      "reason": "ScalingReplicaSet",
+      "type": "Normal"
+    },
+    {
+      "eventTime": "2026-11-18T12:33:57.937194Z",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-8gz9z"
+      },
+      "message": "Successfully assigned shop/checkout-666b8487fc-8gz9z to k3d-harness-server-0",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "checkout-666b8487fc-8gz9z.18e923c0e9364e2f"
+      },
+      "reason": "Scheduled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-8gz9z"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container image \"shop.test/checkout:1.0\" already present on machine and can be accessed by the pod",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "checkout-666b8487fc-8gz9z.18e923c0ffc04a3c"
+      },
+      "reason": "Pulled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-8gz9z"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container created",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "checkout-666b8487fc-8gz9z.18e923c1008c3ea3"
+      },
+      "reason": "Created",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-8gz9z"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container started",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "checkout-666b8487fc-8gz9z.18e923c101ede795"
+      },
+      "reason": "Started",
+      "type": "Normal"
+    },
+    {
+      "eventTime": "2026-11-18T12:33:57.934733Z",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-8h4zl"
+      },
+      "message": "Successfully assigned shop/checkout-666b8487fc-8h4zl to k3d-harness-agent-0",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "checkout-666b8487fc-8h4zl.18e923c0e910ce6a"
+      },
+      "reason": "Scheduled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-8h4zl"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container image \"shop.test/checkout:1.0\" already present on machine and can be accessed by the pod",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "checkout-666b8487fc-8h4zl.18e923c0ffe4109a"
+      },
+      "reason": "Pulled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-8h4zl"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container created",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "checkout-666b8487fc-8h4zl.18e923c10128bd76"
+      },
+      "reason": "Created",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-8h4zl"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container started",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "checkout-666b8487fc-8h4zl.18e923c1038036a2"
+      },
+      "reason": "Started",
+      "type": "Normal"
+    },
+    {
+      "eventTime": "2026-11-18T12:33:57.931567Z",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-khltz"
+      },
+      "message": "Successfully assigned shop/checkout-666b8487fc-khltz to k3d-harness-agent-1",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "checkout-666b8487fc-khltz.18e923c0e8e06f1d"
+      },
+      "reason": "Scheduled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-khltz"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container image \"shop.test/checkout:1.0\" already present on machine and can be accessed by the pod",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "checkout-666b8487fc-khltz.18e923c0fffed236"
+      },
+      "reason": "Pulled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-khltz"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container created",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "checkout-666b8487fc-khltz.18e923c100e7f20f"
+      },
+      "reason": "Created",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "checkout-666b8487fc-khltz"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container started",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "checkout-666b8487fc-khltz.18e923c102c813cc"
+      },
+      "reason": "Started",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "ReplicaSet",
+        "name": "checkout-666b8487fc"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Created pod: checkout-666b8487fc-khltz",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "checkout-666b8487fc.18e923c0e8c5a6fe"
+      },
+      "reason": "SuccessfulCreate",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "ReplicaSet",
+        "name": "checkout-666b8487fc"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Created pod: checkout-666b8487fc-8h4zl",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "checkout-666b8487fc.18e923c0e8e1f881"
+      },
+      "reason": "SuccessfulCreate",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "ReplicaSet",
+        "name": "checkout-666b8487fc"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Created pod: checkout-666b8487fc-8gz9z",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "checkout-666b8487fc.18e923c0e8fb9866"
+      },
+      "reason": "SuccessfulCreate",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Deployment",
+        "name": "checkout"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Scaled up replica set checkout-666b8487fc from 0 to 3",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "checkout.18e923c0e8a58e85"
+      },
+      "reason": "ScalingReplicaSet",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "PersistentVolumeClaim",
+        "name": "data-redis-0"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "waiting for first consumer to be created before binding",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "data-redis-0.18e923c0e9dde916"
+      },
+      "reason": "WaitForFirstConsumer",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "PersistentVolumeClaim",
+        "name": "data-redis-0"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "data-redis-0.18e923c0eaa750a8"
+      },
+      "reason": "ExternalProvisioning",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "PersistentVolumeClaim",
+        "name": "data-redis-0"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "External provisioner is provisioning volume for claim \"shop/data-redis-0\"",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "data-redis-0.18e923c0eac6a79b"
+      },
+      "reason": "Provisioning",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "PersistentVolumeClaim",
+        "name": "data-redis-0"
+      },
+      "lastTimestamp": "2026-11-18T12:33:59Z",
+      "message": "Successfully provisioned volume pvc-c889317a-986a-4c9d-ac17-434baf0be985",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:59Z",
+        "name": "data-redis-0.18e923c162eae7df"
+      },
+      "reason": "ProvisioningSucceeded",
+      "type": "Normal"
+    },
+    {
+      "eventTime": "2026-11-18T12:33:57.973924Z",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "frontend-54d9c6d49d-xh64h"
+      },
+      "message": "Successfully assigned shop/frontend-54d9c6d49d-xh64h to k3d-harness-agent-0",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "frontend-54d9c6d49d-xh64h.18e923c0eb66bf01"
+      },
+      "reason": "Scheduled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "frontend-54d9c6d49d-xh64h"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container image \"shop.test/frontend:1.0\" already present on machine and can be accessed by the pod",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "frontend-54d9c6d49d-xh64h.18e923c1051eb455"
+      },
+      "reason": "Pulled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "frontend-54d9c6d49d-xh64h"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container created",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "frontend-54d9c6d49d-xh64h.18e923c1096c6a95"
+      },
+      "reason": "Created",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "frontend-54d9c6d49d-xh64h"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container started",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "frontend-54d9c6d49d-xh64h.18e923c10c306b9b"
+      },
+      "reason": "Started",
+      "type": "Normal"
+    },
+    {
+      "eventTime": "2026-11-18T12:33:57.978445Z",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "frontend-54d9c6d49d-zgfpm"
+      },
+      "message": "Successfully assigned shop/frontend-54d9c6d49d-zgfpm to k3d-harness-agent-1",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "frontend-54d9c6d49d-zgfpm.18e923c0ebabbe94"
+      },
+      "reason": "Scheduled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "frontend-54d9c6d49d-zgfpm"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container image \"shop.test/frontend:1.0\" already present on machine and can be accessed by the pod",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "frontend-54d9c6d49d-zgfpm.18e923c104d8a764"
+      },
+      "reason": "Pulled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "frontend-54d9c6d49d-zgfpm"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container created",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "frontend-54d9c6d49d-zgfpm.18e923c1082ba083"
+      },
+      "reason": "Created",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "frontend-54d9c6d49d-zgfpm"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container started",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "frontend-54d9c6d49d-zgfpm.18e923c10b8b27a9"
+      },
+      "reason": "Started",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "ReplicaSet",
+        "name": "frontend-54d9c6d49d"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Created pod: frontend-54d9c6d49d-zgfpm",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "frontend-54d9c6d49d.18e923c0eaf659bb"
+      },
+      "reason": "SuccessfulCreate",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "ReplicaSet",
+        "name": "frontend-54d9c6d49d"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Created pod: frontend-54d9c6d49d-xh64h",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "frontend-54d9c6d49d.18e923c0eb373157"
+      },
+      "reason": "SuccessfulCreate",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Deployment",
+        "name": "frontend"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Scaled up replica set frontend-54d9c6d49d from 0 to 2",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "frontend.18e923c0ead88556"
+      },
+      "reason": "ScalingReplicaSet",
+      "type": "Normal"
+    },
+    {
+      "eventTime": "2026-11-18T12:34:06.916438Z",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "loadgen-7d7c8b9b56-z9xzv"
+      },
+      "message": "Successfully assigned shop/loadgen-7d7c8b9b56-z9xzv to k3d-harness-agent-0",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:34:06Z",
+        "name": "loadgen-7d7c8b9b56-z9xzv.18e923c3006aafa3"
+      },
+      "reason": "Scheduled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "loadgen-7d7c8b9b56-z9xzv"
+      },
+      "lastTimestamp": "2026-11-18T12:34:07Z",
+      "message": "Container image \"shop.test/loadgen:1.0\" already present on machine and can be accessed by the pod",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:34:07Z",
+        "name": "loadgen-7d7c8b9b56-z9xzv.18e923c315b2af4d"
+      },
+      "reason": "Pulled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "loadgen-7d7c8b9b56-z9xzv"
+      },
+      "lastTimestamp": "2026-11-18T12:34:07Z",
+      "message": "Container created",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:34:07Z",
+        "name": "loadgen-7d7c8b9b56-z9xzv.18e923c31634cb14"
+      },
+      "reason": "Created",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "loadgen-7d7c8b9b56-z9xzv"
+      },
+      "lastTimestamp": "2026-11-18T12:34:07Z",
+      "message": "Container started",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:34:07Z",
+        "name": "loadgen-7d7c8b9b56-z9xzv.18e923c3179ccd07"
+      },
+      "reason": "Started",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "ReplicaSet",
+        "name": "loadgen-7d7c8b9b56"
+      },
+      "lastTimestamp": "2026-11-18T12:34:06Z",
+      "message": "Created pod: loadgen-7d7c8b9b56-z9xzv",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:34:06Z",
+        "name": "loadgen-7d7c8b9b56.18e923c30050422c"
+      },
+      "reason": "SuccessfulCreate",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Deployment",
+        "name": "loadgen"
+      },
+      "lastTimestamp": "2026-11-18T12:34:06Z",
+      "message": "Scaled up replica set loadgen-7d7c8b9b56 from 0 to 1",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:34:06Z",
+        "name": "loadgen.18e923c3002aa692"
+      },
+      "reason": "ScalingReplicaSet",
+      "type": "Normal"
+    },
+    {
+      "eventTime": "2026-11-18T12:33:57.948380Z",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "payments-594db59fd9-2s795"
+      },
+      "message": "Successfully assigned shop/payments-594db59fd9-2s795 to k3d-harness-agent-0",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "payments-594db59fd9-2s795.18e923c0e9e0fabb"
+      },
+      "reason": "Scheduled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "payments-594db59fd9-2s795"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container image \"shop.test/payments:1.0\" already present on machine and can be accessed by the pod",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "payments-594db59fd9-2s795.18e923c1016ac6bc"
+      },
+      "reason": "Pulled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "payments-594db59fd9-2s795"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container created",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "payments-594db59fd9-2s795.18e923c1026bd8f5"
+      },
+      "reason": "Created",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "payments-594db59fd9-2s795"
+      },
+      "lastTimestamp": "2026-11-18T12:33:58Z",
+      "message": "Container started",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:58Z",
+        "name": "payments-594db59fd9-2s795.18e923c106db9e9b"
+      },
+      "reason": "Started",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "ReplicaSet",
+        "name": "payments-594db59fd9"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Created pod: payments-594db59fd9-2s795",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "payments-594db59fd9.18e923c0e9a39f60"
+      },
+      "reason": "SuccessfulCreate",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Deployment",
+        "name": "payments"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Scaled up replica set payments-594db59fd9 from 0 to 1",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "payments.18e923c0e95d790a"
+      },
+      "reason": "ScalingReplicaSet",
+      "type": "Normal"
+    },
+    {
+      "eventTime": "2026-11-18T12:34:00.964033Z",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "redis-0"
+      },
+      "message": "Successfully assigned shop/redis-0 to k3d-harness-agent-0",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:34:00Z",
+        "name": "redis-0.18e923c19da04091"
+      },
+      "reason": "Scheduled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "redis-0"
+      },
+      "lastTimestamp": "2026-11-18T12:34:01Z",
+      "message": "Container image \"redis:7.4-alpine\" already present on machine and can be accessed by the pod",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:34:01Z",
+        "name": "redis-0.18e923c1b33c4b5e"
+      },
+      "reason": "Pulled",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "redis-0"
+      },
+      "lastTimestamp": "2026-11-18T12:34:01Z",
+      "message": "Container created",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:34:01Z",
+        "name": "redis-0.18e923c1b3b0c031"
+      },
+      "reason": "Created",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "redis-0"
+      },
+      "lastTimestamp": "2026-11-18T12:34:01Z",
+      "message": "Container started",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:34:01Z",
+        "name": "redis-0.18e923c1b57c6ded"
+      },
+      "reason": "Started",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "StatefulSet",
+        "name": "redis"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Create Claim data-redis-0 Pod redis-0 in StatefulSet redis success",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "redis.18e923c0e9ddf18d"
+      },
+      "reason": "SuccessfulCreate",
+      "type": "Normal"
+    },
+    {
+      "count": 1,
+      "involvedObject": {
+        "kind": "StatefulSet",
+        "name": "redis"
+      },
+      "lastTimestamp": "2026-11-18T12:33:57Z",
+      "message": "Create Pod redis-0 in StatefulSet redis successful",
+      "metadata": {
+        "creationTimestamp": "2026-11-18T12:33:57Z",
+        "name": "redis.18e923c0ea163d2c"
+      },
+      "reason": "SuccessfulCreate",
+      "type": "Normal"
+    }
+  ],
+  "pods": [
+    {
+      "metadata": {
+        "labels": {
+          "app": "cart",
+          "app.kubernetes.io/part-of": "shop",
+          "pod-template-hash": "6c474c7c98"
+        },
+        "name": "cart-6c474c7c98-9j455"
+      },
+      "spec": {},
+      "status": {
+        "conditions": [
+          {
+            "message": "0/3 nodes are available: 3 Insufficient memory. no new claims to deallocate, preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.",
+            "reason": "Unschedulable",
+            "status": "False",
+            "type": "PodScheduled"
+          }
+        ],
+        "phase": "Pending"
+      }
+    },
+    {
+      "metadata": {
+        "labels": {
+          "app": "catalog",
+          "app.kubernetes.io/part-of": "shop",
+          "pod-template-hash": "7847c485cf"
+        },
+        "name": "catalog-7847c485cf-bnks9"
+      },
+      "spec": {
+        "nodeName": "k3d-harness-agent-1"
+      },
+      "status": {
+        "conditions": [
+          {
+            "status": "True",
+            "type": "PodReadyToStartContainers"
+          },
+          {
+            "status": "True",
+            "type": "Initialized"
+          },
+          {
+            "status": "True",
+            "type": "Ready"
+          },
+          {
+            "status": "True",
+            "type": "ContainersReady"
+          },
+          {
+            "status": "True",
+            "type": "PodScheduled"
+          }
+        ],
+        "containerStatuses": [
+          {
+            "lastState": {},
+            "restartCount": 0,
+            "state": {
+              "running": {
+                "startedAt": "2026-11-18T12:33:58Z"
+              }
+            }
+          }
+        ],
+        "phase": "Running"
+      }
+    },
+    {
+      "metadata": {
+        "labels": {
+          "app": "checkout",
+          "app.kubernetes.io/part-of": "shop",
+          "pod-template-hash": "666b8487fc"
+        },
+        "name": "checkout-666b8487fc-8gz9z"
+      },
+      "spec": {
+        "nodeName": "k3d-harness-server-0"
+      },
+      "status": {
+        "conditions": [
+          {
+            "status": "True",
+            "type": "PodReadyToStartContainers"
+          },
+          {
+            "status": "True",
+            "type": "Initialized"
+          },
+          {
+            "status": "True",
+            "type": "Ready"
+          },
+          {
+            "status": "True",
+            "type": "ContainersReady"
+          },
+          {
+            "status": "True",
+            "type": "PodScheduled"
+          }
+        ],
+        "containerStatuses": [
+          {
+            "lastState": {},
+            "restartCount": 0,
+            "state": {
+              "running": {
+                "startedAt": "2026-11-18T12:33:58Z"
+              }
+            }
+          }
+        ],
+        "phase": "Running"
+      }
+    },
+    {
+      "metadata": {
+        "labels": {
+          "app": "checkout",
+          "app.kubernetes.io/part-of": "shop",
+          "pod-template-hash": "666b8487fc"
+        },
+        "name": "checkout-666b8487fc-8h4zl"
+      },
+      "spec": {
+        "nodeName": "k3d-harness-agent-0"
+      },
+      "status": {
+        "conditions": [
+          {
+            "status": "True",
+            "type": "PodReadyToStartContainers"
+          },
+          {
+            "status": "True",
+            "type": "Initialized"
+          },
+          {
+            "status": "True",
+            "type": "Ready"
+          },
+          {
+            "status": "True",
+            "type": "ContainersReady"
+          },
+          {
+            "status": "True",
+            "type": "PodScheduled"
+          }
+        ],
+        "containerStatuses": [
+          {
+            "lastState": {},
+            "restartCount": 0,
+            "state": {
+              "running": {
+                "startedAt": "2026-11-18T12:33:58Z"
+              }
+            }
+          }
+        ],
+        "phase": "Running"
+      }
+    },
+    {
+      "metadata": {
+        "labels": {
+          "app": "checkout",
+          "app.kubernetes.io/part-of": "shop",
+          "pod-template-hash": "666b8487fc"
+        },
+        "name": "checkout-666b8487fc-khltz"
+      },
+      "spec": {
+        "nodeName": "k3d-harness-agent-1"
+      },
+      "status": {
+        "conditions": [
+          {
+            "status": "True",
+            "type": "PodReadyToStartContainers"
+          },
+          {
+            "status": "True",
+            "type": "Initialized"
+          },
+          {
+            "status": "True",
+            "type": "Ready"
+          },
+          {
+            "status": "True",
+            "type": "ContainersReady"
+          },
+          {
+            "status": "True",
+            "type": "PodScheduled"
+          }
+        ],
+        "containerStatuses": [
+          {
+            "lastState": {},
+            "restartCount": 0,
+            "state": {
+              "running": {
+                "startedAt": "2026-11-18T12:33:58Z"
+              }
+            }
+          }
+        ],
+        "phase": "Running"
+      }
+    },
+    {
+      "metadata": {
+        "labels": {
+          "app": "frontend",
+          "app.kubernetes.io/part-of": "shop",
+          "pod-template-hash": "54d9c6d49d"
+        },
+        "name": "frontend-54d9c6d49d-xh64h"
+      },
+      "spec": {
+        "nodeName": "k3d-harness-agent-0"
+      },
+      "status": {
+        "conditions": [
+          {
+            "status": "True",
+            "type": "PodReadyToStartContainers"
+          },
+          {
+            "status": "True",
+            "type": "Initialized"
+          },
+          {
+            "status": "True",
+            "type": "Ready"
+          },
+          {
+            "status": "True",
+            "type": "ContainersReady"
+          },
+          {
+            "status": "True",
+            "type": "PodScheduled"
+          }
+        ],
+        "containerStatuses": [
+          {
+            "lastState": {},
+            "restartCount": 0,
+            "state": {
+              "running": {
+                "startedAt": "2026-11-18T12:33:58Z"
+              }
+            }
+          }
+        ],
+        "phase": "Running"
+      }
+    },
+    {
+      "metadata": {
+        "labels": {
+          "app": "frontend",
+          "app.kubernetes.io/part-of": "shop",
+          "pod-template-hash": "54d9c6d49d"
+        },
+        "name": "frontend-54d9c6d49d-zgfpm"
+      },
+      "spec": {
+        "nodeName": "k3d-harness-agent-1"
+      },
+      "status": {
+        "conditions": [
+          {
+            "status": "True",
+            "type": "PodReadyToStartContainers"
+          },
+          {
+            "status": "True",
+            "type": "Initialized"
+          },
+          {
+            "status": "True",
+            "type": "Ready"
+          },
+          {
+            "status": "True",
+            "type": "ContainersReady"
+          },
+          {
+            "status": "True",
+            "type": "PodScheduled"
+          }
+        ],
+        "containerStatuses": [
+          {
+            "lastState": {},
+            "restartCount": 0,
+            "state": {
+              "running": {
+                "startedAt": "2026-11-18T12:33:58Z"
+              }
+            }
+          }
+        ],
+        "phase": "Running"
+      }
+    },
+    {
+      "metadata": {
+        "labels": {
+          "app": "loadgen",
+          "app.kubernetes.io/part-of": "shop",
+          "pod-template-hash": "7d7c8b9b56"
+        },
+        "name": "loadgen-7d7c8b9b56-z9xzv"
+      },
+      "spec": {
+        "nodeName": "k3d-harness-agent-0"
+      },
+      "status": {
+        "conditions": [
+          {
+            "status": "True",
+            "type": "PodReadyToStartContainers"
+          },
+          {
+            "status": "True",
+            "type": "Initialized"
+          },
+          {
+            "status": "True",
+            "type": "Ready"
+          },
+          {
+            "status": "True",
+            "type": "ContainersReady"
+          },
+          {
+            "status": "True",
+            "type": "PodScheduled"
+          }
+        ],
+        "containerStatuses": [
+          {
+            "lastState": {},
+            "restartCount": 0,
+            "state": {
+              "running": {
+                "startedAt": "2026-11-18T12:34:07Z"
+              }
+            }
+          }
+        ],
+        "phase": "Running"
+      }
+    },
+    {
+      "metadata": {
+        "labels": {
+          "app": "payments",
+          "app.kubernetes.io/part-of": "shop",
+          "pod-template-hash": "594db59fd9"
+        },
+        "name": "payments-594db59fd9-2s795"
+      },
+      "spec": {
+        "nodeName": "k3d-harness-agent-0"
+      },
+      "status": {
+        "conditions": [
+          {
+            "status": "True",
+            "type": "PodReadyToStartContainers"
+          },
+          {
+            "status": "True",
+            "type": "Initialized"
+          },
+          {
+            "status": "True",
+            "type": "Ready"
+          },
+          {
+            "status": "True",
+            "type": "ContainersReady"
+          },
+          {
+            "status": "True",
+            "type": "PodScheduled"
+          }
+        ],
+        "containerStatuses": [
+          {
+            "lastState": {},
+            "restartCount": 0,
+            "state": {
+              "running": {
+                "startedAt": "2026-11-18T12:33:58Z"
+              }
+            }
+          }
+        ],
+        "phase": "Running"
+      }
+    },
+    {
+      "metadata": {
+        "labels": {
+          "app": "redis",
+          "app.kubernetes.io/part-of": "shop",
+          "apps.kubernetes.io/pod-index": "0",
+          "controller-revision-hash": "redis-9f5b585c8",
+          "statefulset.kubernetes.io/pod-name": "redis-0"
+        },
+        "name": "redis-0"
+      },
+      "spec": {
+        "nodeName": "k3d-harness-agent-0"
+      },
+      "status": {
+        "conditions": [
+          {
+            "status": "True",
+            "type": "PodReadyToStartContainers"
+          },
+          {
+            "status": "True",
+            "type": "Initialized"
+          },
+          {
+            "status": "True",
+            "type": "Ready"
+          },
+          {
+            "status": "True",
+            "type": "ContainersReady"
+          },
+          {
+            "status": "True",
+            "type": "PodScheduled"
+          }
+        ],
+        "containerStatuses": [
+          {
+            "lastState": {},
+            "restartCount": 0,
+            "state": {
+              "running": {
+                "startedAt": "2026-11-18T12:34:01Z"
+              }
+            }
+          }
+        ],
+        "phase": "Running"
+      }
+    }
+  ],
+  "pvcs": [
+    {
+      "metadata": {
+        "name": "data-redis-0"
+      },
+      "spec": {
+        "storageClassName": "local-path"
+      },
+      "status": {
+        "phase": "Bound"
+      }
+    }
+  ],
+  "services": [
+    {
+      "metadata": {
+        "name": "cart"
+      },
+      "spec": {
+        "ports": [
+          {
+            "port": 80
+          }
+        ],
+        "selector": {
+          "app": "cart"
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "catalog"
+      },
+      "spec": {
+        "ports": [
+          {
+            "port": 80
+          }
+        ],
+        "selector": {
+          "app": "catalog"
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "checkout"
+      },
+      "spec": {
+        "ports": [
+          {
+            "port": 80
+          }
+        ],
+        "selector": {
+          "app": "checkout"
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "frontend"
+      },
+      "spec": {
+        "ports": [
+          {
+            "port": 80
+          }
+        ],
+        "selector": {
+          "app": "frontend"
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "payments"
+      },
+      "spec": {
+        "ports": [
+          {
+            "port": 80
+          }
+        ],
+        "selector": {
+          "app": "payments"
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "redis"
+      },
+      "spec": {
+        "ports": [
+          {
+            "port": 6379
+          }
+        ],
+        "selector": {
+          "app": "redis"
+        }
+      }
+    }
+  ],
+  "slices": [
+    {
+      "metadata": {
+        "labels": {
+          "kubernetes.io/service-name": "cart"
+        },
+        "name": "cart-r7kdm"
+      }
+    },
+    {
+      "endpoints": [
+        {
+          "addresses": [
+            "10.42.3.141"
+          ],
+          "conditions": {
+            "ready": true
+          }
+        }
+      ],
+      "metadata": {
+        "labels": {
+          "kubernetes.io/service-name": "catalog"
+        },
+        "name": "catalog-87dqm"
+      }
+    },
+    {
+      "endpoints": [
+        {
+          "addresses": [
+            "10.42.0.37"
+          ],
+          "conditions": {
+            "ready": true
+          }
+        },
+        {
+          "addresses": [
+            "10.42.1.245"
+          ],
+          "conditions": {
+            "ready": true
+          }
+        },
+        {
+          "addresses": [
+            "10.42.3.142"
+          ],
+          "conditions": {
+            "ready": true
+          }
+        }
+      ],
+      "metadata": {
+        "labels": {
+          "kubernetes.io/service-name": "checkout"
+        },
+        "name": "checkout-8pmwj"
+      }
+    },
+    {
+      "endpoints": [
+        {
+          "addresses": [
+            "10.42.3.143"
+          ],
+          "conditions": {
+            "ready": true
+          }
+        },
+        {
+          "addresses": [
+            "10.42.1.248"
+          ],
+          "conditions": {
+            "ready": true
+          }
+        }
+      ],
+      "metadata": {
+        "labels": {
+          "kubernetes.io/service-name": "frontend"
+        },
+        "name": "frontend-lnrs6"
+      }
+    },
+    {
+      "endpoints": [
+        {
+          "addresses": [
+            "10.42.1.246"
+          ],
+          "conditions": {
+            "ready": true
+          }
+        }
+      ],
+      "metadata": {
+        "labels": {
+          "kubernetes.io/service-name": "payments"
+        },
+        "name": "payments-vcn9k"
+      }
+    },
+    {
+      "endpoints": [
+        {
+          "addresses": [
+            "10.42.1.249"
+          ],
+          "conditions": {
+            "ready": true
+          }
+        }
+      ],
+      "metadata": {
+        "labels": {
+          "kubernetes.io/service-name": "redis"
+        },
+        "name": "redis-m8f55"
+      }
+    }
+  ],
+  "statefulsets": [
+    {
+      "metadata": {
+        "annotations": {},
+        "name": "redis"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "redis"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "redis",
+              "app.kubernetes.io/part-of": "shop"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "redis:7.4-alpine"
+              }
+            ]
+          }
+        },
+        "volumeClaimTemplates": [
+          {
+            "metadata": {
+              "name": "data"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

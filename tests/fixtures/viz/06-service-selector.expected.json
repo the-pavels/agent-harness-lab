@@ -1,0 +1,350 @@
+{
+ "edges": [
+  {
+   "from": "cart",
+   "label": "1 ready endpoint",
+   "state": "ok",
+   "to": "redis"
+  },
+  {
+   "from": "checkout",
+   "label": "1 ready endpoint",
+   "state": "ok",
+   "to": "payments"
+  },
+  {
+   "from": "checkout",
+   "label": "1 ready endpoint",
+   "state": "ok",
+   "to": "redis"
+  },
+  {
+   "from": "frontend",
+   "label": "no endpoints",
+   "state": "bad",
+   "to": "catalog"
+  },
+  {
+   "from": "frontend",
+   "label": "1 ready endpoint",
+   "state": "ok",
+   "to": "cart"
+  },
+  {
+   "from": "frontend",
+   "label": "3 ready endpoints",
+   "state": "ok",
+   "to": "checkout"
+  },
+  {
+   "from": "loadgen",
+   "label": "2 ready endpoints",
+   "state": "ok",
+   "to": "frontend"
+  }
+ ],
+ "events": [],
+ "workloads": [
+  {
+   "claims": [],
+   "depends_on": [
+    "redis"
+   ],
+   "desired": 1,
+   "health": "ok",
+   "images": [
+    "shop.test/cart:1.0"
+   ],
+   "kind": "Deployment",
+   "name": "cart",
+   "pods": [
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "cart-7dbb669c75-9d4k7",
+     "node": "k3d-harness-agent-0",
+     "ready": true,
+     "reason": "Running",
+     "restarts": 0,
+     "state": "ok"
+    }
+   ],
+   "ready": 1,
+   "reason": "healthy",
+   "services": [
+    {
+     "name": "cart",
+     "ports": [
+      80
+     ],
+     "ready_endpoints": 1,
+     "selector": {
+      "app": "cart"
+     },
+     "selects_workload": true
+    }
+   ]
+  },
+  {
+   "claims": [],
+   "depends_on": [],
+   "desired": 1,
+   "health": "bad",
+   "images": [
+    "shop.test/catalog:1.0"
+   ],
+   "kind": "Deployment",
+   "name": "catalog",
+   "pods": [
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "catalog-7847c485cf-82wlk",
+     "node": "k3d-harness-agent-1",
+     "ready": true,
+     "reason": "Running",
+     "restarts": 0,
+     "state": "ok"
+    }
+   ],
+   "ready": 1,
+   "reason": "Service catalog selects none of its pods",
+   "services": [
+    {
+     "name": "catalog",
+     "ports": [
+      80
+     ],
+     "ready_endpoints": 0,
+     "selector": {
+      "app": "catalgo"
+     },
+     "selects_workload": false
+    }
+   ]
+  },
+  {
+   "claims": [],
+   "depends_on": [
+    "payments",
+    "redis"
+   ],
+   "desired": 3,
+   "health": "ok",
+   "images": [
+    "shop.test/checkout:1.0"
+   ],
+   "kind": "Deployment",
+   "name": "checkout",
+   "pods": [
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "checkout-666b8487fc-l48q8",
+     "node": "k3d-harness-server-0",
+     "ready": true,
+     "reason": "Running",
+     "restarts": 0,
+     "state": "ok"
+    },
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "checkout-666b8487fc-l7n7v",
+     "node": "k3d-harness-agent-0",
+     "ready": true,
+     "reason": "Running",
+     "restarts": 0,
+     "state": "ok"
+    },
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "checkout-666b8487fc-qmt6j",
+     "node": "k3d-harness-agent-1",
+     "ready": true,
+     "reason": "Running",
+     "restarts": 0,
+     "state": "ok"
+    }
+   ],
+   "ready": 3,
+   "reason": "healthy",
+   "services": [
+    {
+     "name": "checkout",
+     "ports": [
+      80
+     ],
+     "ready_endpoints": 3,
+     "selector": {
+      "app": "checkout"
+     },
+     "selects_workload": true
+    }
+   ]
+  },
+  {
+   "claims": [],
+   "depends_on": [
+    "catalog",
+    "cart",
+    "checkout"
+   ],
+   "desired": 2,
+   "health": "ok",
+   "images": [
+    "shop.test/frontend:1.0"
+   ],
+   "kind": "Deployment",
+   "name": "frontend",
+   "pods": [
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "frontend-54d9c6d49d-fxw6d",
+     "node": "k3d-harness-agent-1",
+     "ready": true,
+     "reason": "Running",
+     "restarts": 0,
+     "state": "ok"
+    },
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "frontend-54d9c6d49d-lctkd",
+     "node": "k3d-harness-agent-0",
+     "ready": true,
+     "reason": "Running",
+     "restarts": 0,
+     "state": "ok"
+    }
+   ],
+   "ready": 2,
+   "reason": "healthy",
+   "services": [
+    {
+     "name": "frontend",
+     "ports": [
+      80
+     ],
+     "ready_endpoints": 2,
+     "selector": {
+      "app": "frontend"
+     },
+     "selects_workload": true
+    }
+   ]
+  },
+  {
+   "claims": [],
+   "depends_on": [
+    "frontend"
+   ],
+   "desired": 1,
+   "health": "ok",
+   "images": [
+    "shop.test/loadgen:1.0"
+   ],
+   "kind": "Deployment",
+   "name": "loadgen",
+   "pods": [
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "loadgen-7d7c8b9b56-9rsc5",
+     "node": "k3d-harness-agent-0",
+     "ready": true,
+     "reason": "Running",
+     "restarts": 0,
+     "state": "ok"
+    }
+   ],
+   "ready": 1,
+   "reason": "healthy",
+   "services": []
+  },
+  {
+   "claims": [],
+   "depends_on": [],
+   "desired": 1,
+   "health": "ok",
+   "images": [
+    "shop.test/payments:1.0"
+   ],
+   "kind": "Deployment",
+   "name": "payments",
+   "pods": [
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "payments-594db59fd9-ljnkj",
+     "node": "k3d-harness-agent-1",
+     "ready": true,
+     "reason": "Running",
+     "restarts": 0,
+     "state": "ok"
+    }
+   ],
+   "ready": 1,
+   "reason": "healthy",
+   "services": [
+    {
+     "name": "payments",
+     "ports": [
+      80
+     ],
+     "ready_endpoints": 1,
+     "selector": {
+      "app": "payments"
+     },
+     "selects_workload": true
+    }
+   ]
+  },
+  {
+   "claims": [
+    {
+     "name": "data-redis-0",
+     "phase": "Bound",
+     "storage_class": "local-path"
+    }
+   ],
+   "depends_on": [],
+   "desired": 1,
+   "health": "ok",
+   "images": [
+    "redis:7.4-alpine"
+   ],
+   "kind": "StatefulSet",
+   "name": "redis",
+   "pods": [
+    {
+     "last_exit": null,
+     "message": "",
+     "name": "redis-0",
+     "node": "k3d-harness-agent-0",
+     "ready": true,
+     "reason": "Running",
+     "restarts": 0,
+     "state": "ok"
+    }
+   ],
+   "ready": 1,
+   "reason": "healthy",
+   "services": [
+    {
+     "name": "redis",
+     "ports": [
+      6379
+     ],
+     "ready_endpoints": 1,
+     "selector": {
+      "app": "redis"
+     },
+     "selects_workload": true
+    }
+   ]
+  }
+ ]
+}

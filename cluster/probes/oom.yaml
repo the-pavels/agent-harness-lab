@@ -9,8 +9,8 @@ spec:
   restartPolicy: Never
   containers:
     - name: hog
-      image: python:3.13-alpine
-      command: ["python3", "-c", "x = b'x' * (256 * 1024 * 1024)"]
+      image: node:26.13.1-alpine3.24
+      command: ["node", "-e", "Buffer.alloc(256 * 1024 * 1024, 1)"]
       resources:
         limits:
           memory: 64Mi
