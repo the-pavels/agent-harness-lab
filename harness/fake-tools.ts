@@ -165,9 +165,9 @@ export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
     () =>
       submit({
         status: "inconclusive",
-        summary: "No tool here shows request latency. All pods are listed and there are no warnings that explain slow responses, so the cause can't be found with these tools.",
+        summary: "No tool here can read a node's disk usage: nodes are outside namespace shop. The shop's pods are running and there are no eviction warnings, but at 80% full the kubelet doesn't evict yet, so that says nothing about the alert.",
         evidence: [],
-        next: "Look at latency metrics or traces for frontend and the services it calls.",
+        next: "Check the node's disk with node-level access (node metrics, or df on the node) and find what is filling it.",
         checked: ["pods in shop", "events in shop"],
       }),
   ],
