@@ -3,9 +3,9 @@
 // The harness sends Messages API requests here without a key. The gateway
 // checks each request against a narrow allow-list, adds the API key and
 // forwards it to the upstream. The key never enters the harness container, so
-// variant A's kubectl passthrough has no way to read it.
+// the bare loop's kubectl passthrough has no way to read it.
 //
-// Every request is treated as hostile. In variant A the model can reach this
+// Every request is treated as hostile. In the bare loop the model can reach this
 // port itself (`kubectl --server http://egress:8080 create --raw ...`), so:
 //   - only POST /v1/messages with a JSON body, never streaming
 //   - only the allowed models and beta headers, and max_tokens is capped

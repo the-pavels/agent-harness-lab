@@ -177,12 +177,12 @@ check: node_modules
 # Set up a scenario, run the harness once, grade the run.
 # Results go to runs/. EVAL_FLAGS=--no-setup reuses the cluster as it is.
 # MODEL=anthropic:claude-opus-5-5 needs the key in .env and a fresh make sandbox.
-VARIANT ?= A
+VARIANT ?= full
 MODEL   ?= fake:$(SCENARIO)
 EFFORT  ?= medium
 EVAL_FLAGS ?=
 eval: node_modules $(KUBECTL) sandbox-images
-	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=A] [MODEL=fake:<script>|anthropic:claude-opus-5-5] [EFFORT=medium]"; exit 1; }
+	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=full|bare] [MODEL=fake:<script>|anthropic:claude-opus-5-5] [EFFORT=medium]"; exit 1; }
 	node evals/run.ts --scenario $(SCENARIO) --variant $(VARIANT) --model $(MODEL) --effort $(EFFORT) $(EVAL_FLAGS)
 
 # The harness runs in a container on an internal network with no route out.

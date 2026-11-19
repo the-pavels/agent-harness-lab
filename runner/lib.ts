@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const VARIANTS = ["A", "B", "C"] as const;
+export const VARIANTS = ["bare", "full"] as const;
 export type Variant = (typeof VARIANTS)[number];
 
 /** claude: the real model through the egress gateway. scripted: the hand solution, no API calls. */
@@ -54,7 +54,7 @@ export function investigateArgv(
   ];
 }
 
-/** Per string field of an event, so one huge variant A result can't flood the page. */
+/** Per string field of an event, so one huge bare-loop result can't flood the page. */
 export const FIELD_CAP = 20_000;
 
 function capStrings(value: unknown, cap: number): unknown {

@@ -1,4 +1,4 @@
-// Variant B's allow-list: what each tool may touch, and the exact kubectl
+// The full harness's allow-list: what each tool may touch, and the exact kubectl
 // arguments it runs.
 //
 // The model never writes a command. It fills in fields, and these functions

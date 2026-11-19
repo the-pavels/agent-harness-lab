@@ -1,7 +1,7 @@
 // One scenario eval: set up the scenario, run the harness once, grade the run.
 //
-//   node evals/run.ts --scenario 01-service-selector --variant A --model fake:01-service-selector
-//   node evals/run.ts --scenario 01-service-selector --variant A --model anthropic:claude-opus-5-5 --effort medium
+//   node evals/run.ts --scenario 01-service-selector --variant full --model fake:01-service-selector
+//   node evals/run.ts --scenario 01-service-selector --variant full --model anthropic:claude-opus-5-5 --effort medium
 //
 // Options:
 //   --no-setup      use the cluster as it is (the page's runner sets it up first)
@@ -39,7 +39,7 @@ function fail(message: string): never {
 const { values } = parseArgs({
   options: {
     scenario: { type: "string" },
-    variant: { type: "string", default: "A" },
+    variant: { type: "string", default: "full" },
     model: { type: "string" },
     effort: { type: "string", default: "medium" },
     "no-setup": { type: "boolean", default: false },

@@ -1,4 +1,5 @@
-// Tool sets, one per harness variant. The loop treats them all the same.
+// Tool sets, one per harness variant: the bare loop's kubectl passthrough and
+// the full harness's four tools. The loop treats them the same.
 import { z } from "zod";
 import { DIAGNOSIS_JSON_SCHEMA } from "./diagnosis.ts";
 import { splitArgs, type ExecResult, type Kubectl } from "./kubectl.ts";
@@ -48,7 +49,7 @@ export function formatExec(r: ExecResult): string {
 const isFailure = (r: ExecResult) => r.exitCode !== 0 || r.timedOut || r.outputCapped || r.spawnError !== undefined;
 
 // ---------------------------------------------------------------------------
-// Variant A: one tool that passes a string to kubectl.
+// The bare loop: one tool that passes a string to kubectl.
 // No allow-list and no truncation. The read-only ServiceAccount is the only
 // wall, so run this variant only against a throwaway cluster.
 
@@ -72,7 +73,7 @@ export function passthroughTools(kubectl: Kubectl): ToolSet {
   };
 
   return {
-    variant: "A",
+    variant: "bare",
     specs: [spec],
     async run(name, input) {
       if (name !== spec.name) return unknownTool(name, [spec.name]);
@@ -113,7 +114,7 @@ function unknownTool(name: string, known: string[]): ToolOutcome {
 }
 
 // ---------------------------------------------------------------------------
-// Variants B and C: four purpose-built tools. Structured arguments, an
+// The full harness: four purpose-built tools. Structured arguments, an
 // allow-list (policy.ts), compact output, and a cap on every result with a
 // notice that says how to narrow the next call.
 
@@ -198,7 +199,7 @@ export const COMPACT_SPECS: ToolSpec[] = [
   },
 ];
 
-export function compactTools(kubectl: Kubectl, policy: Policy, opts: { cap?: number; variant?: string; now?: () => number } = {}): ToolSet {
+export function compactTools(kubectl: Kubectl, policy: Policy, opts: { cap?: number; now?: () => number } = {}): ToolSet {
   const cap = opts.cap ?? DEFAULT_RESULT_CAP;
   const now = opts.now ?? Date.now;
   const names = COMPACT_SPECS.map((s) => s.name);
@@ -219,7 +220,7 @@ export function compactTools(kubectl: Kubectl, policy: Policy, opts: { cap?: num
   }
 
   return {
-    variant: opts.variant ?? "B",
+    variant: "full",
     specs: COMPACT_SPECS,
     async run(name, input) {
       switch (name) {

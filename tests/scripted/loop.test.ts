@@ -269,7 +269,7 @@ test("a retry waits as long as the API asked, up to a cap", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// The evidence gate: enforced in C, shadow mode in A and B.
+// The evidence gate: enforced in the full harness, shadow mode in the bare loop.
 
 const fabricated: ScriptStep = (req) => ({ calls: [{ name: "submit_diagnosis", input: diagnosis(lastToolResult(req)!.callId, "Back-off pulling image \"checkout:9.9\"") }] });
 

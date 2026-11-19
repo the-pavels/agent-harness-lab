@@ -1,4 +1,4 @@
-// The evidence gate (variant C): on submit, check that the diagnosis rests on
+// The evidence gate (full harness): on submit, check that the diagnosis rests on
 // what the tools actually returned.
 //
 //   - a diagnosed answer cites at least one quote

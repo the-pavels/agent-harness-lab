@@ -1,4 +1,4 @@
-// Result shaping and the cap (variant B), and the four tools with a fake kubectl.
+// Result shaping and the cap (full harness), and the four tools with a fake kubectl.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

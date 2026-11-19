@@ -34,8 +34,8 @@ export type RunOptions = {
   limits: Limits;
   transcript: EventLog;
   audit: EventLog;
-  // Enforced in variant C. In A and B it runs in shadow mode: it only records
-  // what it would have rejected, so the variants can be compared.
+  // Enforced in the full harness. In the bare loop it runs in shadow mode: it
+  // only records what it would have rejected, so the two can be compared.
   gate?: { check: Verifier; enforce: boolean };
   retry?: { attempts: number; baseDelayMs: number };
   sleep?: (ms: number) => Promise<void>;

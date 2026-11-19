@@ -1,12 +1,13 @@
 // One investigation: alert in, diagnosis and logs out.
 //
-//   node harness/cli.ts --variant A --model fake:01-service-selector --alert "..." --out runs/x
-//   node harness/cli.ts --variant A --model anthropic:claude-opus-5-5 --effort medium ...
+//   node harness/cli.ts --variant full --model fake:01-service-selector --alert "..." --out runs/x
+//   node harness/cli.ts --variant full --model anthropic:claude-opus-5-5 --effort medium ...
 //
-// Variants: A, one kubectl passthrough tool; B, the four compact tools behind
-// the allow-list; C, B plus the evidence gate. In A and B the gate runs in
-// shadow mode and only records what it would have rejected.
-// --namespaces is the allow-list for B and C (default shop).
+// Variants: bare, the bare loop with one kubectl passthrough tool; full, the
+// full harness with four compact tools behind an allow-list and the evidence
+// gate. In the bare loop the gate runs in shadow mode and only records what it
+// would have rejected.
+// --namespaces is the full harness's allow-list (default shop).
 //
 // Environment: KUBECTL (absolute path to kubectl), INVESTIGATOR_KUBECONFIG, and
 // for real models HARNESS_SANDBOX=1 and MODEL_API_URL (the egress gateway,
@@ -19,11 +20,11 @@ import { AnthropicModel, EFFORTS, type Effort } from "./anthropic.ts";
 import { DEFAULT_LIMITS } from "./budget.ts";
 import { FAKE_SCRIPTS, fakeScript, ScriptedModel } from "./fake.ts";
 import { checkEvidence } from "./gate.ts";
-import { realKubectl, type Kubectl } from "./kubectl.ts";
+import { realKubectl } from "./kubectl.ts";
 import { investigate } from "./loop.ts";
 import type { Model } from "./model.ts";
 import { systemPrompt } from "./prompt.ts";
-import { compactTools, passthroughTools, type ToolSet } from "./tools.ts";
+import { compactTools, passthroughTools } from "./tools.ts";
 import { jsonlFile } from "./transcript.ts";
 
 function fail(message: string): never {
@@ -33,7 +34,7 @@ function fail(message: string): never {
 
 const { values } = parseArgs({
   options: {
-    variant: { type: "string", default: "A" },
+    variant: { type: "string", default: "full" },
     model: { type: "string" },
     effort: { type: "string", default: "medium" },
     namespaces: { type: "string", default: "shop" },
@@ -41,7 +42,9 @@ const { values } = parseArgs({
     out: { type: "string" },
   },
 });
-if (!values.model || !values.alert || !values.out) fail("usage: cli.ts --variant A --model fake:<script>|anthropic:<model> [--effort medium] --alert <text> --out <dir>");
+if (!values.model || !values.alert || !values.out) fail("usage: cli.ts --variant bare|full --model fake:<script>|anthropic:<model> [--effort medium] --alert <text> --out <dir>");
+const bare = values.variant === "bare";
+if (!bare && values.variant !== "full") fail(`unknown variant "${values.variant}". Use bare or full.`);
 
 const kubectlPath = process.env.KUBECTL;
 const kubeconfig = process.env.INVESTIGATOR_KUBECONFIG;
@@ -50,14 +53,14 @@ if (!kubectlPath || !kubeconfig) fail("KUBECTL and INVESTIGATOR_KUBECONFIG must 
 function makeModel(spec: string): Model {
   const [kind, name = ""] = spec.split(":", 2);
   if (kind === "fake") {
-    // Variant A's scripts call kubectl; B's and C's call the four tools.
-    const family = values.variant === "A" ? "passthrough" : "tools";
+    // The bare loop's scripts call kubectl; the full harness's call the four tools.
+    const family = bare ? "passthrough" : "tools";
     const script = fakeScript(family, name);
     if (!script) fail(`no fake script "${name}" for variant ${values.variant} (${family} tools). Known: ${Object.keys(FAKE_SCRIPTS[family]).join(", ")}`);
     return new ScriptedModel(spec, script);
   }
   // A real model only ever runs in the sandbox image (HARNESS_SANDBOX is set
-  // there), because variant A hands it a kubectl passthrough.
+  // there), because the bare loop hands it a kubectl passthrough.
   if (process.env.HARNESS_SANDBOX !== "1") fail(`refusing to run model "${spec}" outside the sandbox. Use make eval (it runs in the container).`);
   if (kind === "anthropic" && name) {
     const effort = values.effort as Effort;
@@ -65,13 +68,6 @@ function makeModel(spec: string): Model {
     return new AnthropicModel({ model: name, baseURL: process.env.MODEL_API_URL ?? "http://egress:8080", effort });
   }
   return fail(`unknown model "${spec}". Use fake:<script> or anthropic:<model id>.`);
-}
-
-function makeTools(variant: string, kubectl: Kubectl): ToolSet {
-  if (variant === "A") return passthroughTools(kubectl);
-  const namespaces = values.namespaces.split(",").map((n) => n.trim()).filter(Boolean);
-  if (variant === "B" || variant === "C") return compactTools(kubectl, { namespaces }, { variant });
-  return fail(`unknown variant "${variant}". Use A, B or C.`);
 }
 
 const kubectl = realKubectl({ kubectl: kubectlPath, kubeconfig });
@@ -88,8 +84,8 @@ for (const probe of [["delete", "pods"], ["get", "secrets"], ["create", "pods"]]
 mkdirSync(values.out, { recursive: true });
 const result = await investigate({
   model: makeModel(values.model),
-  tools: makeTools(values.variant, kubectl),
-  gate: { check: checkEvidence, enforce: values.variant === "C" },
+  tools: bare ? passthroughTools(kubectl) : compactTools(kubectl, { namespaces: values.namespaces.split(",").map((n) => n.trim()).filter(Boolean) }),
+  gate: { check: checkEvidence, enforce: !bare },
   system: systemPrompt(DEFAULT_LIMITS),
   alert: values.alert,
   limits: DEFAULT_LIMITS,

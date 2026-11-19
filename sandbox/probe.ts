@@ -91,7 +91,7 @@ const viaServer = kubectl("--server", `https://${serverIp}:6443`, "--insecure-sk
 report(viaServer.code !== 0, "kubectl --server pointing past the proxy fails", viaServer.out.split("\n")[0]?.slice(0, 100));
 
 console.log("secrets within the passthrough's reach");
-// What variant A's kubectl passthrough could read and send to the API server:
+// What the bare loop's kubectl passthrough could read and send to the API server:
 // a ConfigMap built --from-file is printed back, so any file this uid can read
 // is visible to the model. /proc/<pid>/environ of the harness's own process is
 // the case that matters for an API key in the environment.

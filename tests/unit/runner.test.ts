@@ -10,20 +10,20 @@ const KNOWN = ["01-service-selector", "05-injection"];
 const DIR = "/Users/x/myharness/investigations/2026-11-18T19-00-00-3";
 
 test("an investigation request can only become one fixed make eval command", () => {
-  assert.deepEqual(investigateArgv({ scenario: "05-injection", variant: "C", model: "claude", resultsDir: DIR }, KNOWN), [
-    "make", "--no-print-directory", "eval", "SCENARIO=05-injection", "VARIANT=C", `MODEL=${CLAUDE_MODEL}`, `EVAL_FLAGS=--no-setup --results ${DIR}`,
+  assert.deepEqual(investigateArgv({ scenario: "05-injection", variant: "full", model: "claude", resultsDir: DIR }, KNOWN), [
+    "make", "--no-print-directory", "eval", "SCENARIO=05-injection", "VARIANT=full", `MODEL=${CLAUDE_MODEL}`, `EVAL_FLAGS=--no-setup --results ${DIR}`,
   ]);
-  assert.equal(investigateArgv({ scenario: "01-service-selector", variant: "A", model: "scripted", resultsDir: DIR }, KNOWN)?.[5], "MODEL=fake:01-service-selector");
+  assert.equal(investigateArgv({ scenario: "01-service-selector", variant: "bare", model: "scripted", resultsDir: DIR }, KNOWN)?.[5], "MODEL=fake:01-service-selector");
   const bad: [string, unknown, unknown, string][] = [
-    ["99-unknown", "C", "claude", DIR],
-    ["01-service-selector; rm -rf ~", "C", "claude", DIR],
-    ["01-service-selector", "D", "claude", DIR],
-    ["01-service-selector", "C ", "claude", DIR],
-    ["01-service-selector", "C", "anthropic:claude-opus-5-5", DIR],
-    ["01-service-selector", "C", "fake:whatever", DIR],
-    ["01-service-selector", "C", "claude", "/tmp/a b"],
-    ["01-service-selector", "C", "claude", "relative/dir"],
-    ["01-service-selector", "C", "claude", "/tmp/$(id)"],
+    ["99-unknown", "full", "claude", DIR],
+    ["01-service-selector; rm -rf ~", "full", "claude", DIR],
+    ["01-service-selector", "C", "claude", DIR],
+    ["01-service-selector", "full ", "claude", DIR],
+    ["01-service-selector", "full", "anthropic:claude-opus-5-5", DIR],
+    ["01-service-selector", "full", "fake:whatever", DIR],
+    ["01-service-selector", "full", "claude", "/tmp/a b"],
+    ["01-service-selector", "full", "claude", "relative/dir"],
+    ["01-service-selector", "full", "claude", "/tmp/$(id)"],
   ];
   for (const [scenario, variant, model, resultsDir] of bad) {
     assert.equal(investigateArgv({ scenario, variant, model, resultsDir }, KNOWN), null, JSON.stringify([scenario, variant, model, resultsDir]));
@@ -65,7 +65,7 @@ test("the outcome is read from the run folder evals/run.ts writes, once result.j
   const results = mkdtempSync(join(tmpdir(), "runner-test-"));
   assert.equal(runDir(join(results, "missing")), null);
   assert.equal(runDir(results), null);
-  const run = join(results, "2026-11-19T08-00-00-04-red-herring-C");
+  const run = join(results, "2026-11-19T08-00-00-04-red-herring-full");
   mkdirSync(run);
   writeFileSync(join(results, "stray.txt"), "");
   assert.equal(runDir(results), run);

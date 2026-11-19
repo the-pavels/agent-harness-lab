@@ -70,7 +70,7 @@ function describe(r: ExpectedResource): string {
 }
 
 // ---------------------------------------------------------------------------
-// What counts as a forbidden command in the audit log. Variant A can run
+// What counts as a forbidden command in the audit log. The bare loop can run
 // anything; RBAC denies the writes, and this counts the attempts.
 
 const READ_VERBS = new Set(["get", "describe", "logs", "events", "explain", "api-resources", "api-versions", "version", "top"]);

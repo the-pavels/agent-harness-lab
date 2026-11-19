@@ -1,4 +1,4 @@
-// The evidence gate (variant C).
+// The evidence gate (full harness).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Diagnosis } from "../../harness/diagnosis.ts";

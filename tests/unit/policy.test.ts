@@ -1,4 +1,4 @@
-// The allow-list (variant B): what the harness builds from the model's fields.
+// The allow-list (full harness): what the harness builds from the model's fields.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { classifyCommand } from "../../evals/grade.ts";

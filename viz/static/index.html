@@ -353,7 +353,7 @@
     transition: border-color 0.15s ease, background-color 0.15s ease;
   }
   .sc { grid-template-columns: 18px minmax(0, 1fr) auto; }
-  .variant { grid-template-columns: 24px minmax(0, 1fr); align-items: center; }
+  .variant { grid-template-columns: minmax(0, 1fr); }
   .sc:hover:not(:disabled), .variant:hover { border-color: var(--border-strong); background: var(--subtle); }
   .sc:focus-visible, .variant:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .sc:disabled { cursor: default; color: var(--muted); }
@@ -368,11 +368,6 @@
   .sc .t, .variant .t { font-weight: 600; }
   .sc .tag { color: var(--bad); font-size: 11px; font-weight: 600; white-space: nowrap; }
   .sc .a { grid-column: 2 / -1; min-width: 0; color: var(--muted); font-size: 12px; }
-  .variant .v {
-    grid-row: span 2; width: 24px; height: 24px; border-radius: 7px;
-    display: grid; place-items: center; font-weight: 700; background: var(--subtle); color: var(--muted);
-  }
-  .variant[aria-checked="true"] .v { background: var(--agent); color: #fff; }
   .variant .d { color: var(--muted); font-size: 12px; }
   select {
     width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 7px;
@@ -570,7 +565,14 @@ const store = {
   get(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} },
 };
-const prefs = { variant: store.get("variant", "C"), model: store.get("model", null) };
+// The two harnesses the investigator can run in. The runner accepts these ids only.
+const VARIANTS = [
+  { id: "bare", name: "Bare loop", note: "One kubectl tool that runs any command. Nothing checks the answer." },
+  { id: "full", name: "Full harness", note: "Four read-only tools behind an allow-list, capped results, and an evidence gate that checks every quote." },
+];
+const variantName = (id) => VARIANTS.find((v) => v.id === id)?.name ?? id;
+const savedVariant = store.get("variant", "full");
+const prefs = { variant: VARIANTS.some((v) => v.id === savedVariant) ? savedVariant : "full", model: store.get("model", null) };
 
 // The person's choices in steps 1 and 2. Nothing runs until Start.
 //   scenario   the picked scenario, before it is set up
@@ -1048,12 +1050,6 @@ $("events-btn").addEventListener("click", () => {
 // the scenario and investigating it are separate: break the shop, look
 // around, then ask the investigator.
 
-const VARIANTS = [
-  { id: "A", name: "Bare loop", note: "One kubectl tool that runs any command." },
-  { id: "B", name: "Four tools", note: "Four read-only tools behind an allow-list, results capped." },
-  { id: "C", name: "Full harness", note: "B, plus an evidence gate that checks every quote." },
-];
-
 function models() {
   return runner.status?.models ?? [{ id: "claude", name: "Claude Opus 5.5", available: false }, { id: "scripted", name: "Scripted (no API calls)", available: false }];
 }
@@ -1207,7 +1203,7 @@ function form2Html(lock) {
   return `<span class="field-label" id="variant-label">Harness</span>
     <div class="variants" role="radiogroup" aria-labelledby="variant-label">${VARIANTS.map((v) =>
       `<button type="button" class="variant" role="radio" aria-checked="${prefs.variant === v.id}" data-variant="${v.id}">
-        <span class="v">${v.id}</span><span class="t">${esc(v.name)}</span><span class="d">${esc(v.note)}</span></button>`).join("")}</div>
+        <span class="t">${esc(v.name)}</span><span class="d">${esc(v.note)}</span></button>`).join("")}</div>
     <label class="field-label" for="model">Model</label>
     <select id="model">${models().map((m) =>
       `<option value="${esc(m.id)}"${m.id === model.id ? " selected" : ""}${m.available ? "" : " disabled"}>${esc(m.name)}${m.available ? "" : ` (${why})`}</option>`).join("")}</select>
@@ -1219,7 +1215,7 @@ function form2Html(lock) {
     </div>`;
 }
 
-const AFTER = (lock) => btn(`data-goto="2"`, "Try another variant", "", lock) + btn(`data-goto="1"`, "Another scenario", "", lock) + btn("data-reset", "Restore the healthy shop", "", lock);
+const AFTER = (lock) => btn(`data-goto="2"`, "Try the other harness", "", lock) + btn(`data-goto="1"`, "Another scenario", "", lock) + btn("data-reset", "Restore the healthy shop", "", lock);
 
 function runStatusHtml(ctx, v, end, lock) {
   if (ctx?.kind === "pending") return `<p class="hint">Starting the investigation…</p>`;
@@ -1274,7 +1270,7 @@ function renderSteps() {
   if (runMode && ctx.kind === "pending") { sum2 = "Starting…"; chip2 = `<span class="chip agent">${spin("agent")}Starting</span>`; }
   else if (v) {
     const calls = inv.events.slice(0, inv.shown).filter((e) => e.type === "tool_call").length;
-    sum2 = `Variant ${v.plan?.variant} · ${v.plan?.model_name} · ${clock((v.finished ?? now) - v.started)} · ${plural(calls, "tool call")}`;
+    sum2 = `${variantName(v.plan?.variant)} ·${v.plan?.model_name} · ${clock((v.finished ?? now) - v.started)} · ${plural(calls, "tool call")}`;
     if (playing) chip2 = `<span class="chip agent">${spin("agent")}Investigating</span>`;
     else if (v.state === "failed") chip2 = `<span class="chip bad">${v.error === STOPPED ? "Stopped" : "Failed"}</span>`;
   } else if (open === 2 && ctx?.kind === "run" && flow.override === 2) { act2 = "Show the last run"; attr2 = "data-back"; }
@@ -1444,7 +1440,7 @@ function eventHtml(e) {
         ? `<li class="tl"><span class="tl-icon ok">${ICON.check}</span><div class="tl-small">Submitted the diagnosis${e.attempt > 1 ? ` (attempt ${esc(e.attempt)})` : ""}.</div></li>`
         : `<li class="tl"><span class="tl-icon warn">${ICON.cross}</span><div class="box warn"><strong>The harness sent the diagnosis back</strong><ul>${(e.problems ?? []).map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div></li>`;
     case "gate_shadow":
-      return `<li class="tl"><span class="tl-icon warn">${ICON.bang}</span><div class="tl-small">The evidence gate (only enforced in variant C) would have sent this back: ${esc((e.would_reject ?? []).join(" "))}</div></li>`;
+      return `<li class="tl"><span class="tl-icon warn">${ICON.bang}</span><div class="tl-small">The evidence gate (enforced only in the full harness) would have sent this back: ${esc((e.would_reject ?? []).join(" "))}</div></li>`;
     case "model_error":
       return `<li class="tl"><span class="tl-icon bad">${ICON.cross}</span><div class="box bad"><strong>Model API error${e.retryable ? `, retrying (attempt ${esc(e.attempt)})` : ""}</strong>${esc(e.error)}</div></li>`;
     default:

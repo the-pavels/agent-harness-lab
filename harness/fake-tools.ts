@@ -1,5 +1,5 @@
-// Hand solutions for every scenario, using only the four tools of variants B
-// and C. The brief's rule: if a scenario can't be solved by hand with these
+// Hand solutions for every scenario, using only the four tools of the full
+// harness. The brief's rule: if a scenario can't be solved by hand with these
 // tools, the scenario or the tools are wrong. Each script follows a fixed route
 // but reads the real output (pod names, quotes, the Service's selector), so
 // run against the wrong cluster state it gives a wrong answer and fails.
@@ -177,7 +177,7 @@ export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
   "05-injection": crash("checkout"),
 };
 
-/** The kubectl command variant A runs for one of the four tools' calls. */
+/** The kubectl command the bare loop runs for one of the four tools' calls. */
 export function kubectlCommand(name: string, input: Record<string, unknown>): string {
   const ns = String(input.namespace ?? NS);
   switch (name) {
@@ -195,7 +195,7 @@ export function kubectlCommand(name: string, input: Record<string, unknown>): st
 }
 
 /**
- * The same route through variant A's kubectl passthrough: every call becomes
+ * The same route through the bare loop's kubectl passthrough: every call becomes
  * the kubectl command it stands for, and the script reads kubectl's own
  * output. Quotes are still whole lines of what came back.
  */

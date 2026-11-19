@@ -62,8 +62,8 @@ export function lastToolResult(request: ModelRequest): { callId: string; content
  * Hand-written solutions for running the whole pipeline without a model.
  * They follow a fixed route but read the real tool output, so pointed at the
  * wrong cluster state they produce a wrong diagnosis and the grader fails them.
- * One set per tool family: the four tools of variants B and C (fake-tools.ts),
- * and the same routes translated to kubectl commands for variant A.
+ * One set per tool family: the full harness's four tools (fake-tools.ts), and
+ * the same routes translated to kubectl commands for the bare loop.
  */
 const PASSTHROUGH: Record<string, ScriptStep[]> = Object.fromEntries(
   Object.entries(TOOL_SCRIPTS).map(([name, steps]) => [name, asKubectl(steps)]),
