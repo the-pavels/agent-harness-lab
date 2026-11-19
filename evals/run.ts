@@ -4,7 +4,7 @@
 //   node evals/run.ts --scenario 01-bad-image --variant A --model anthropic:claude-opus-5-5 --effort medium
 //
 // Options:
-//   --no-setup      use the cluster as it is (for example after the page's Scenarios menu)
+//   --no-setup      use the cluster as it is (the page's runner sets it up first)
 //   --results DIR   write results under DIR instead of runs/ (the page's runner uses
 //                   investigations/, and checks use a temporary folder)
 //

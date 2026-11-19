@@ -98,7 +98,6 @@
     background: var(--surface); border: 1px solid var(--border-strong); border-radius: 7px;
     cursor: pointer; white-space: nowrap;
   }
-  .btn.has-caret { padding-right: 9px; }
   .btn:hover:not(:disabled), .btn[aria-expanded="true"] { background: var(--subtle); }
   .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .btn:disabled { color: var(--faint); cursor: default; }
@@ -111,49 +110,6 @@
   .btn.small { height: 26px; padding: 0 10px; font-size: 12px; }
   .btn.danger { color: var(--bad); }
 
-  /* Scenarios menu */
-  .menu-wrap { position: relative; }
-  .menu {
-    position: absolute; right: 0; top: calc(100% + 6px); z-index: 20;
-    width: 360px; max-height: calc(100vh - 80px); overflow: auto;
-    padding: 6px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-    box-shadow: 0 12px 32px rgb(16 16 20 / 0.14), 0 2px 6px rgb(16 16 20 / 0.06);
-  }
-  .menu[hidden] { display: none; }
-  .menu-head { padding: 8px 10px 10px; }
-  .menu-head strong { display: block; font-weight: 600; }
-  .menu-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
-  .menu-item {
-    display: flex; align-items: center; gap: 10px; width: 100%;
-    padding: 7px 10px; border: 0; border-radius: 6px; background: none;
-    color: var(--text); text-align: left; cursor: pointer;
-  }
-  .menu-item:hover:not(:disabled), .menu-item:focus-visible { background: var(--subtle); outline: none; }
-  .menu-item:disabled { color: var(--faint); cursor: default; }
-  .menu-item .n { width: 18px; flex: none; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .menu-item .t { flex: 1; }
-  .menu-item .tag { color: var(--muted); font-size: 12px; }
-  .menu-sep { height: 1px; margin: 6px 4px; background: var(--border); }
-  .menu-note { padding: 0 10px 10px; }
-  .menu-note code { display: block; padding: 6px 8px; border-radius: 6px; background: var(--subtle); }
-  .menu-foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px; color: var(--muted); font-size: 12px; }
-  .menu-foot .agent-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--agent); flex: none; }
-
-  /* Job progress */
-  .job {
-    position: absolute; top: 14px; left: 16px; z-index: 5;
-    max-width: min(520px, calc(100% - 32px));
-    display: flex; align-items: flex-start; gap: 10px;
-    padding: 10px 14px 10px 12px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
-    box-shadow: var(--shadow-hover);
-  }
-  .job[hidden] { display: none; }
-  .job .icon { flex: none; margin-top: 3px; }
-  .job .title { font-weight: 500; }
-  .job .sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-  .link { margin-top: 6px; padding: 0; border: 0; background: none; font-size: 12px; color: var(--accent); cursor: pointer; }
   .spinner {
     width: 14px; height: 14px; flex: none; border-radius: 50%;
     border: 2px solid var(--border-strong); border-top-color: var(--accent);
@@ -168,7 +124,7 @@
   .t-bad { color: var(--bad); } .t-unknown { color: var(--muted); }
 
   /* Layout */
-  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: 0; }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 440px; min-height: 0; }
   .stage { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
   /* Incident banner */
@@ -295,28 +251,65 @@
   .flow-ok { fill: color-mix(in srgb, var(--ok) 75%, var(--edge)); }
   .flow-bad { fill: var(--bad); }
 
-  /* Sidebar */
+  /* Side panel: four steps */
   aside { border-left: 1px solid var(--border); background: var(--page); display: flex; flex-direction: column; min-height: 0; }
-  .tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--border); flex: none; }
-  .tab {
-    position: relative; display: inline-flex; align-items: center; gap: 6px;
-    height: 42px; padding: 0 10px; border: 0; background: none; color: var(--muted); font-weight: 500; cursor: pointer;
+  .steps { flex: 1; overflow: auto; min-height: 0; padding: 6px 0 28px; }
+  .notice { padding: 14px 20px 4px; }
+  .notice:empty { display: none; }
+  .step { position: relative; padding: 0 20px; }
+  .step::before {
+    content: ""; position: absolute; left: 33px; top: 46px; bottom: -10px; width: 2px; border-radius: 1px;
+    background: var(--border);
   }
-  .tab:hover { color: var(--text); }
-  .tab[aria-selected="true"] { color: var(--text); }
-  .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--text); }
-  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 6px; }
-  .tab .count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--subtle); color: var(--muted); font-size: 11px; display: inline-grid; place-items: center; }
-  .tab .count.bad { background: var(--bad-soft); color: var(--bad); }
-  .tab .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--agent); animation: blink 1.2s ease-in-out infinite; }
-  @keyframes blink { 50% { opacity: 0.25; } }
-  .panel { flex: 1; overflow: auto; min-height: 0; }
-  .panel[hidden] { display: none; }
-  .panel > section { padding: 18px 20px; }
-  .panel > section + section { border-top: 1px solid var(--border); }
-  aside h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-  aside h2 .count { color: var(--muted); font-weight: 400; }
+  .step:last-child::before { display: none; }
+  .step.done::before { background: color-mix(in srgb, var(--agent) 40%, var(--border)); }
+  .step-head {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px;
+    padding: 14px 0 10px; border: 0; background: none; color: var(--text); text-align: left; font: inherit;
+  }
+  button.step-head { cursor: pointer; }
+  button.step-head:hover .step-act { text-decoration: underline; }
+  button.step-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .step-num {
+    position: relative; flex: none; width: 28px; height: 28px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 12px; font-weight: 700;
+    background: var(--page); border: 1.5px solid var(--border-strong); color: var(--muted);
+  }
+  .step.current .step-num { background: var(--agent); border-color: var(--agent); color: #fff; box-shadow: 0 0 0 4px var(--agent-soft); }
+  .step.done .step-num { background: var(--agent-soft); border-color: transparent; color: var(--agent); }
+  .step-text { flex: 1; min-width: 0; }
+  .step-title { display: block; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+  .step.pending .step-title { color: var(--muted); }
+  .step-sum { display: block; margin-top: 1px; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .step.done .step-sum { color: var(--text); }
+  .step-act { flex: none; color: var(--accent); font-size: 12px; font-weight: 500; }
+  .step-body { padding: 0 0 18px 40px; }
+  .step-body[hidden] { display: none; }
+  .field-label { display: block; margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  * + .field-label { margin-top: 16px; }
+  .note { color: var(--muted); font-size: 12px; }
+  .note.cost { color: var(--warn); font-weight: 500; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .pill {
+    min-width: 18px; height: 18px; padding: 0 6px; border-radius: 9px; display: inline-grid; place-items: center;
+    font-size: 11px; font-weight: 600; background: var(--subtle); color: var(--muted);
+  }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
   .hint { margin: 0; color: var(--muted); }
+
+  /* Details over the graph */
+  .popover {
+    position: absolute; top: 14px; right: 14px; z-index: 6;
+    width: min(360px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto;
+    padding: 16px 18px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 12px 32px rgb(16 16 20 / 0.14), 0 2px 6px rgb(16 16 20 / 0.06);
+    animation: appear 0.2s ease-out;
+  }
+  .popover[hidden] { display: none; }
+  .popover .footnote { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .events-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; }
+  .events-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
   .detail-head { display: flex; align-items: center; gap: 8px; }
   .detail-head .name { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
   .detail-head .kind { color: var(--faint); }
@@ -353,32 +346,50 @@
   .footnote p { margin: 0; }
   .footnote p + p { margin-top: 8px; }
 
-  /* Investigator controls */
-  .controls { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px 12px; }
-  .controls .lbl { color: var(--muted); }
-  .controls > .seg { justify-self: start; }
-  .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--subtle); border: 1px solid var(--border); }
-  .seg button {
-    min-width: 40px; height: 26px; padding: 0 10px; border: 0; border-radius: 6px;
-    background: none; color: var(--muted); font-weight: 600; cursor: pointer;
+  /* Step 1: the scenarios. Step 2: the harness and the model */
+  .scenarios, .variants { display: grid; gap: 6px; }
+  .sc, .variant {
+    display: grid; align-items: baseline; gap: 1px 10px; width: 100%;
+    padding: 8px 10px; text-align: left; font: inherit; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 9px; cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
   }
-  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-  .seg button:focus-visible { outline: 2px solid var(--accent); }
-  .seg-note { grid-column: 2; margin-top: -4px; color: var(--muted); font-size: 12px; }
+  .sc { grid-template-columns: 18px minmax(0, 1fr) auto; }
+  .variant { grid-template-columns: 24px minmax(0, 1fr); align-items: center; }
+  .sc:hover:not(:disabled), .variant:hover { border-color: var(--border-strong); background: var(--subtle); }
+  .sc:focus-visible, .variant:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .sc:disabled { cursor: default; color: var(--muted); }
+  .sc[aria-pressed="true"], .variant[aria-checked="true"] { border-color: var(--agent); background: var(--agent-soft); }
+  .sc .n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .sc .t, .variant .t { font-weight: 600; }
+  .sc .tag { color: var(--bad); font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .sc .a { grid-column: 2 / -1; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .variant .v {
+    grid-row: span 2; width: 24px; height: 24px; border-radius: 7px;
+    display: grid; place-items: center; font-weight: 700; background: var(--subtle); color: var(--muted);
+  }
+  .variant[aria-checked="true"] .v { background: var(--agent); color: #fff; }
+  .variant .d { color: var(--muted); font-size: 12px; }
   select {
-    height: 30px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 7px;
-    background: var(--surface); color: var(--text); font: inherit; max-width: 100%;
+    width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 7px;
+    background: var(--surface); color: var(--text); font: inherit;
   }
-  .check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; cursor: pointer; }
-  .check input { accent-color: var(--agent); margin: 0; }
-  .ctl-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 2px; }
-  .ctl-note { color: var(--muted); font-size: 12px; }
-  .ctl-note.cost { color: var(--warn); }
+  .start { display: grid; justify-items: start; gap: 6px; margin-top: 18px; }
+  .btn.big { height: 36px; padding: 0 16px; font-size: 13.5px; }
+  .status-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px; border-radius: 9px; background: var(--subtle); }
+  .status-row .grow { flex: 1; min-width: 0; }
+  .step-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 12px; }
+  .step-foot:empty { display: none; }
+
+  /* Step 3: setting up */
+  .phases { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+  .phases li { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .phases li.now { color: var(--text); font-weight: 500; }
+  .phases .ph-icon { width: 14px; height: 14px; flex: none; display: grid; place-items: center; color: var(--ok); }
+  .phases .ph-icon.t-bad { color: var(--bad); }
+  .phases .secs { margin-left: auto; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 
   /* Investigation */
-  .run-head { display: flex; align-items: center; gap: 10px; }
-  .run-head .title { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .run-meta { margin-top: 4px; color: var(--muted); font-size: 12px; }
   .chip {
     display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px;
     font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--subtle); color: var(--muted);
@@ -459,24 +470,18 @@
   .grade { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .grade ul { margin: 2px 0 0; padding-left: 18px; color: var(--muted); width: 100%; }
   .stats { color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; }
-  .welcome { text-align: center; padding: 28px 12px 8px; color: var(--muted); }
-  .welcome svg { color: var(--agent); }
-  .welcome h3 { margin: 10px 0 4px; color: var(--text); }
-  .welcome ol { text-align: left; margin: 14px auto 0; padding-left: 20px; max-width: 300px; }
-  .welcome li + li { margin-top: 4px; }
 
   @media (prefers-reduced-motion: reduce) {
     .flow { display: none; }
-    .node.h-bad, .siren::after, .tab .pulse, .tl, .verdict, .node.looking .agent-badge svg { animation: none; }
+    .node.h-bad, .siren::after, .tl, .verdict, .popover, .node.looking .agent-badge svg { animation: none; }
     .spinner { animation-duration: 2.4s; }
   }
   @media (max-width: 960px) {
     header { padding: 12px 16px; }
     .header-actions { margin-left: 0; }
-    .menu { right: auto; left: 0; width: min(360px, calc(100vw - 32px)); }
     main { grid-template-columns: 1fr; grid-template-rows: minmax(460px, 1fr) auto; }
     aside { border-left: 0; border-top: 1px solid var(--border); }
-    .panel { max-height: none; }
+    .steps { overflow: visible; }
   }
 </style>
 </head>
@@ -490,56 +495,51 @@
   <span class="context" id="context"></span>
   <div class="header-actions">
     <span class="live" id="live" role="status"><i class="dot c-unknown"></i>Connecting</span>
-    <div class="menu-wrap">
-      <button type="button" class="btn has-caret" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
-        Scenarios
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <div class="menu" id="menu" role="menu" hidden></div>
-    </div>
   </div>
 </header>
 <main>
   <div class="stage">
     <div class="incident" id="incident" role="status" aria-live="polite" hidden></div>
     <div class="canvas-wrap">
-      <div class="job" id="job" role="status" aria-live="polite" hidden></div>
       <div id="canvas"><div id="graph"></div></div>
+      <div class="popover" id="popover" role="dialog" aria-labelledby="pop-title" hidden></div>
     </div>
     <div class="legend" aria-label="Legend">
       <span><i class="dot c-ok"></i>Healthy</span>
       <span><i class="dot c-warn"></i>Degraded</span>
       <span><i class="dot c-bad"></i>Down</span>
       <span><i class="agent-key"></i>Investigator looked here</span>
+      <button type="button" class="events-btn" id="events-btn" aria-controls="popover">Warning events</button>
     </div>
   </div>
-  <aside>
-    <div class="tabs" role="tablist">
-      <button type="button" class="tab" role="tab" id="tab-investigation" data-tab="investigation" aria-controls="panel-investigation">Investigation</button>
-      <button type="button" class="tab" role="tab" id="tab-workload" data-tab="workload" aria-controls="panel-workload">Workload</button>
-      <button type="button" class="tab" role="tab" id="tab-events" data-tab="events" aria-controls="panel-events">Events</button>
-    </div>
-    <div class="panel" id="panel-investigation" role="tabpanel" aria-labelledby="tab-investigation">
-      <section id="controls"></section>
-      <section id="run">
-        <div id="run-head"></div>
-        <ol class="timeline" id="timeline"></ol>
-        <div id="verdict"></div>
+  <aside aria-label="Steps">
+    <div class="steps" id="steps">
+      <div class="notice" id="notice"></div>
+      <section class="step" id="step-1">
+        <div id="head-1"></div>
+        <div class="step-body" id="body-1">
+          <div id="status-1"></div>
+          <div class="scenarios" id="list-1" role="group" aria-label="Scenarios"></div>
+          <div class="step-foot" id="foot-1"></div>
+        </div>
       </section>
-    </div>
-    <div class="panel" id="panel-workload" role="tabpanel" aria-labelledby="tab-workload" hidden>
-      <section id="details"></section>
-    </div>
-    <div class="panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden>
-      <section>
-        <h2 id="events-title">Warning events</h2>
-        <ul class="events" id="events"></ul>
+      <section class="step" id="step-2">
+        <div id="head-2"></div>
+        <div class="step-body" id="body-2"></div>
       </section>
-      <section class="footnote">
-        <p>A read-only view of the namespace through the Kubernetes API, refreshed every two seconds.
-        Arrows follow each workload's <code>shop.test/depends-on</code> annotation and turn red when the
-        target's Service has no ready endpoints.</p>
-        <p>The moving dots only illustrate each arrow's state; the page doesn't measure traffic.</p>
+      <section class="step" id="step-3">
+        <div id="head-3"></div>
+        <div class="step-body" id="body-3">
+          <div id="run-status"></div>
+          <ol class="timeline" id="timeline"></ol>
+        </div>
+      </section>
+      <section class="step" id="step-4">
+        <div id="head-4"></div>
+        <div class="step-body" id="body-4">
+          <div id="verdict"></div>
+          <div class="actions" id="next"></div>
+        </div>
       </section>
     </div>
   </aside>
@@ -560,21 +560,28 @@ let lastGraphKey = "";
 let lastServerStamp = null;
 let freshAt = 0;
 
-// The scenario runner is an optional helper on the same machine (make runner).
-// Without it the page is a read-only view and the menu says how to start it.
+// The runner is a helper on the same machine (make runner) that sets up
+// scenarios and starts investigations. Without it the page only watches.
 const RUNNER = `${location.protocol}//${location.hostname}:8091`;
 const runner = { up: false, scenarios: [], job: null, status: null };
-let menuOpen = false;
-let lastMenuHtml = "";
-let dismissedJob = null;
 
 const store = {
   get(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} },
 };
-try { dismissedJob = Number(sessionStorage.getItem("dismissedJob")) || null; } catch {}
-const prefs = { variant: store.get("variant", "C"), model: store.get("model", null), auto: store.get("auto", true) };
-let tab = "investigation";
+const prefs = { variant: store.get("variant", "C"), model: store.get("model", null) };
+
+// The person's choices in steps 1 and 2. Nothing runs until Start.
+//   scenario   the picked scenario, before it is set up
+//   override   a finished step (1 or 2) reopened to change it
+//   error      why the last Start or Restore didn't start: { step, text }
+//   dismissed  a failed job the person has moved on from
+//   seenJob    the newest job id seen; a newer job closes a reopened step
+const flow = { scenario: null, override: null, error: null, dismissed: null, seenJob: null, lastOpen: null };
+try { flow.dismissed = Number(sessionStorage.getItem("dismissedJob")) || null; } catch {}
+
+// Details over the graph: the selected workload, or the namespace's warning events.
+let showEvents = false;
 
 // The investigation the page shows: events arrive from the runner and are
 // revealed one at a time, so the graph and the timeline move together.
@@ -635,9 +642,9 @@ async function tick() {
 function render() {
   renderHeader();
   renderGraph();
-  renderSide();
   renderIncident();
-  renderControls();
+  renderSteps();
+  renderPopover();
 }
 
 const activeScenario = () => (state?.scenario?.id ? state.scenario : null);
@@ -922,7 +929,12 @@ function markGraph() {
 }
 
 // ---------------------------------------------------------------------------
-// The incident banner
+// The incident banner: the alert, and what the investigator made of it
+
+const STOPPED = "Stopped from the page.";
+const diagnosisLabel = (d) =>
+  d?.status === "diagnosed" ? `Diagnosed: ${String(d.category ?? "").replaceAll("_", " ")}` : STATUS[d?.status] ?? String(d?.status ?? "");
+const gradeChip = (g) => `<span class="chip ${g.pass ? "ok" : "bad"}">${g.pass ? `${ICON.check}Correct` : `${ICON.cross}Wrong`}</span>`;
 
 function renderIncident() {
   const el = $("incident");
@@ -931,20 +943,14 @@ function renderIncident() {
   const v = currentInvestigation();
   const playing = v && (v.state === "running" || inv.shown < inv.events.length);
   const end = v ? inv.events.slice(0, inv.shown).find((e) => e.type === "run_end") : null;
-  let side = "";
-  if (playing) {
-    side = `<span class="spinner agent" aria-hidden="true"></span><span>Investigating · ${clock((v.finished ?? Date.now() / 1000) - v.started)}</span>`;
-  } else if (end) {
-    const d = end.diagnosis;
-    const label = d.status === "diagnosed" ? `Diagnosed: ${d.category}` : d.status === "no_fault_found" ? "No fault found" : "Inconclusive";
-    const grade = v.grade ? `<span class="chip ${v.grade.pass ? "ok" : "bad"}">${v.grade.pass ? "Correct" : "Wrong"}</span>` : "";
-    side = `<span class="chip agent">${esc(label)}</span>${grade}<button type="button" class="btn small" data-open-tab="investigation">Details</button>`;
-  } else if (v?.state === "failed") {
-    side = `<span class="chip bad">Investigation failed</span><button type="button" class="btn small" data-open-tab="investigation">Details</button>`;
-  } else {
-    side = `<button type="button" class="btn primary small" data-investigate${canInvestigate() ? "" : " disabled"}>${ICON.play}Investigate</button>`;
-  }
-  const resolved = Boolean(end) && !playing;
+  const settingUp = busy() && runner.job.action !== "investigate";
+  let side;
+  if (settingUp) side = `<span class="spinner" aria-hidden="true"></span><span>${runner.job.action === "reset" ? "Restoring the shop" : "Setting up"}</span>`;
+  else if (playing) side = `<span class="spinner agent" aria-hidden="true"></span><span>Investigating · ${clock((v.finished ?? Date.now() / 1000) - v.started)}</span>`;
+  else if (end) side = `<span class="chip agent">${esc(diagnosisLabel(end.diagnosis))}</span>${v.grade ? gradeChip(v.grade) : ""}`;
+  else if (v?.state === "failed") side = `<span class="chip bad">${v.error === STOPPED ? "Stopped" : "Investigation failed"}</span>`;
+  else side = `<span>Not investigated yet</span>`;
+  const resolved = Boolean(end) && !playing && !settingUp;
   const html = `<span class="siren" aria-hidden="true"></span>
     <span class="label">${resolved ? "Investigated" : "Alert firing"}</span>
     <span class="text">${esc(sc.alert)}</span>
@@ -954,73 +960,11 @@ function renderIncident() {
   el.hidden = false;
 }
 
-$("incident").addEventListener("click", (ev) => {
-  if (ev.target.closest("[data-investigate]:not(:disabled)")) investigateNow();
-  const t = ev.target.closest("[data-open-tab]")?.dataset.openTab;
-  if (t) showTab(t);
-});
-
 // ---------------------------------------------------------------------------
-// Side panel
+// Details over the graph: a workload (click its card) or the namespace's warning events
 
-function showTab(name) {
-  tab = name;
-  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
-  ["investigation", "workload", "events"].forEach((t) => { $(`panel-${t}`).hidden = t !== name; });
-}
-document.querySelector(".tabs").addEventListener("click", (ev) => {
-  const t = ev.target.closest(".tab")?.dataset.tab;
-  if (t) showTab(t);
-});
-
-function renderSide() {
-  const w = state?.ok ? state.workloads.find((x) => x.name === selected) : null;
-  const details = $("details");
-  $("tab-workload").innerHTML = w ? `Workload <span class="count${w.health === "ok" ? "" : " bad"}">${esc(w.name)}</span>` : "Workload";
-  if (!w) {
-    details.innerHTML = `<h2>Workload</h2><p class="hint">Select a card on the graph to see its pods, image and events.</p>`;
-  } else {
-    const pods = w.pods.map((p) => {
-      const sub = [p.node ?? "Not scheduled", plural(p.restarts, "restart"), p.last_exit && `last exit ${p.last_exit}`]
-        .filter(Boolean).join(" · ");
-      return `<div class="pod-row">
-        <span class="pname">${esc(p.name)}</span>
-        <span class="pstate${p.state === "ok" ? "" : ` t-${p.state}`}">${esc(p.reason)}</span>
-        <span class="psub">${esc(sub)}${p.message ? `<br>${esc(p.message)}` : ""}</span>
-      </div>`;
-    }).join("");
-    const services = w.services
-      .map((s) => `${s.name}:${s.ports.join(",")}, selector ${selectorText(s.selector)}`)
-      .join("; ") || "None";
-    const events = state.events.filter((e) => e.workload === w.name);
-    details.innerHTML = `
-      <div class="detail-head">
-        <span class="name">${esc(w.name)}</span><span class="kind">${esc(w.kind)}</span>
-        <button type="button" class="close" id="close" aria-label="Close details">
-          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        </button>
-      </div>
-      <div class="detail-status"><i class="dot c-${w.health}"></i><span${w.health === "ok" ? "" : ` class="t-${w.health}"`}>${LABEL[w.health]}</span><span class="t-unknown">· ${w.ready} of ${w.desired} ready</span></div>
-      ${w.health === "ok" ? "" : `<div class="detail-reason">${esc(w.reason)}</div>`}
-      <dl class="kv">
-        <dt>Image</dt><dd class="mono">${esc(w.images.join(", "))}</dd>
-        <dt>Calls</dt><dd>${esc(w.depends_on.join(", ") || "Nothing")}</dd>
-        <dt>Service</dt><dd>${esc(services)}</dd>
-      </dl>
-      <h3>Pods</h3>
-      ${pods || `<p class="hint">No pods.</p>`}
-      <h3>Warning events</h3>
-      ${events.length ? `<ul class="events">${events.map(eventItem).join("")}</ul>` : `<p class="hint">No warnings for ${esc(w.name)}.</p>`}`;
-    $("close").onclick = () => select(null);
-  }
-
-  const events = state?.ok ? state.events : [];
-  $("tab-events").innerHTML = `Events${events.length ? ` <span class="count bad">${events.length}</span>` : ""}`;
-  $("events-title").innerHTML = `Warning events${events.length ? ` <span class="count">${events.length}</span>` : ""}`;
-  $("events").innerHTML = events.length
-    ? events.map(eventItem).join("")
-    : `<li class="hint">${state?.ok ? "No warnings. Everything is quiet." : "No data."}</li>`;
-}
+const CLOSE = `<button type="button" class="close" data-close aria-label="Close">
+  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`;
 
 const eventItem = (e) => `<li>
     <div class="ev-head"><span class="ev-reason">${esc(e.reason)}</span><span class="ev-when">${esc(agoIso(e.time))}</span></div>
@@ -1028,14 +972,85 @@ const eventItem = (e) => `<li>
     <div class="ev-msg">${esc(e.message)}</div>
   </li>`;
 
-// ---------------------------------------------------------------------------
-// Investigator controls
+function workloadHtml(w) {
+  const pods = w.pods.map((p) => {
+    const sub = [p.node ?? "Not scheduled", plural(p.restarts, "restart"), p.last_exit && `last exit ${p.last_exit}`]
+      .filter(Boolean).join(" · ");
+    return `<div class="pod-row">
+      <span class="pname">${esc(p.name)}</span>
+      <span class="pstate${p.state === "ok" ? "" : ` t-${p.state}`}">${esc(p.reason)}</span>
+      <span class="psub">${esc(sub)}${p.message ? `<br>${esc(p.message)}` : ""}</span>
+    </div>`;
+  }).join("");
+  const services = w.services
+    .map((s) => `${s.name}:${s.ports.join(",")}, selector ${selectorText(s.selector)}`)
+    .join("; ") || "None";
+  const events = state.events.filter((e) => e.workload === w.name);
+  return `<div class="detail-head"><span class="name" id="pop-title">${esc(w.name)}</span><span class="kind">${esc(w.kind)}</span>${CLOSE}</div>
+    <div class="detail-status"><i class="dot c-${w.health}"></i><span${w.health === "ok" ? "" : ` class="t-${w.health}"`}>${LABEL[w.health]}</span><span class="t-unknown">· ${w.ready} of ${w.desired} ready</span></div>
+    ${w.health === "ok" ? "" : `<div class="detail-reason">${esc(w.reason)}</div>`}
+    <dl class="kv">
+      <dt>Image</dt><dd class="mono">${esc(w.images.join(", "))}</dd>
+      <dt>Calls</dt><dd>${esc(w.depends_on.join(", ") || "Nothing")}</dd>
+      <dt>Service</dt><dd>${esc(services)}</dd>
+    </dl>
+    <h3>Pods</h3>
+    ${pods || `<p class="hint">No pods.</p>`}
+    <h3>Warning events</h3>
+    ${events.length ? `<ul class="events">${events.map(eventItem).join("")}</ul>` : `<p class="hint">No warnings for ${esc(w.name)}.</p>`}`;
+}
 
-const VARIANT_NOTE = {
-  A: "Bare loop: one kubectl tool that runs any command.",
-  B: "Four read-only tools behind an allow-list, results capped.",
-  C: "B, plus an evidence gate that checks every quote.",
-};
+function eventsHtml() {
+  const events = state?.ok ? state.events : [];
+  return `<div class="detail-head"><span class="name" id="pop-title">Warning events</span>${events.length ? `<span class="pill bad">${events.length}</span>` : ""}${CLOSE}</div>
+    <ul class="events" style="margin-top:14px">${events.length
+      ? events.map(eventItem).join("")
+      : `<li class="hint">${state?.ok ? "No warnings. Everything is quiet." : "No data."}</li>`}</ul>
+    <div class="footnote">
+      <p>A read-only view of the namespace through the Kubernetes API, refreshed every two seconds.
+      Arrows follow each workload's <code>shop.test/depends-on</code> annotation and turn red when the
+      target's Service has no ready endpoints.</p>
+      <p>The moving dots only illustrate each arrow's state; the page doesn't measure traffic.</p>
+    </div>`;
+}
+
+let lastPopHtml = "";
+function renderPopover() {
+  const w = selected && state?.ok ? state.workloads.find((x) => x.name === selected) : null;
+  const html = w ? workloadHtml(w) : showEvents ? eventsHtml() : "";
+  const n = state?.ok ? state.events.length : 0;
+  const btn = `Warning events${n ? ` <span class="pill bad">${n}</span>` : ""}`;
+  if ($("events-btn").innerHTML !== btn) $("events-btn").innerHTML = btn;
+  $("events-btn").setAttribute("aria-expanded", String(Boolean(showEvents && !w)));
+  if (html === lastPopHtml) return;
+  lastPopHtml = html;
+  $("popover").innerHTML = html;
+  $("popover").hidden = !html;
+}
+
+function closePopover() {
+  if (selected) { select(null); return; }
+  showEvents = false;
+  renderPopover();
+}
+
+$("popover").addEventListener("click", (ev) => { if (ev.target.closest("[data-close]")) closePopover(); });
+$("events-btn").addEventListener("click", () => {
+  const open = !showEvents || Boolean(selected);
+  if (selected) select(null);
+  showEvents = open;
+  renderPopover();
+});
+
+// ---------------------------------------------------------------------------
+// The steps: 1 incident, 2 investigator, 3 investigate, 4 verdict
+
+const VARIANTS = [
+  { id: "A", name: "Bare loop", note: "One kubectl tool that runs any command." },
+  { id: "B", name: "Four tools", note: "Four read-only tools behind an allow-list, results capped." },
+  { id: "C", name: "Full harness", note: "B, plus an evidence gate that checks every quote." },
+];
+const variantName = (id) => VARIANTS.find((v) => v.id === id)?.name ?? "";
 
 function models() {
   return runner.status?.models ?? [{ id: "claude", name: "Claude Opus 5.5", available: false }, { id: "scripted", name: "Scripted (no API calls)", available: false }];
@@ -1045,80 +1060,335 @@ function chosenModel() {
   const pick = list.find((m) => m.id === prefs.model && m.available);
   return pick ?? list.find((m) => m.available && m.id === "claude") ?? list.find((m) => m.available) ?? list[1];
 }
-const busy = () => runner.job?.state === "running";
-const canInvestigate = () => runner.up && !busy() && Boolean(activeScenario()) && chosenModel().available;
+const plan = () => ({ variant: prefs.variant, model: chosenModel().id });
+const busy = () => runner.up && runner.job?.state === "running";
+const scenarioInfo = (id) => runner.scenarios.find((s) => s.id === id) ?? (activeScenario()?.id === id ? activeScenario() : null);
 
-let lastControlsHtml = "";
-function renderControls() {
-  const model = chosenModel();
-  const running = busy() && runner.job.action === "investigate";
-  let note;
-  if (!runner.up) note = `<span class="ctl-note">Start the runner to investigate: <code>make runner</code></span>`;
-  else if (running) note = `<span class="ctl-note">Running…</span>`;
-  else if (busy()) note = `<span class="ctl-note">Waiting for the setup to finish.</span>`;
-  else if (!activeScenario()) note = `<span class="ctl-note">Pick a scenario first.</span>`;
-  else if (!model.available) note = `<span class="ctl-note">Nothing can run until the sandbox is up.</span>`;
-  else note = model.id === "claude" ? `<span class="ctl-note cost">Calls the API. Each run costs money.</span>` : `<span class="ctl-note">Replays a hand-written solution.</span>`;
-  const claude = models().find((m) => m.id === "claude");
-  const sandboxDown = runner.up && runner.status && !runner.status.sandbox;
-  const keyHint = sandboxDown
-    ? `<div class="seg-note">The sandbox isn't running. Start it with <code>make sandbox</code>.</div>`
-    : runner.up && claude && !claude.available
-      ? `<div class="seg-note">Claude needs the API key: put it in <code>.env</code> and run <code>make sandbox</code>.</div>` : "";
-  const why = sandboxDown ? "needs make sandbox" : "needs the API key";
-  const html = `<h2>Investigator</h2>
-    <div class="controls">
-      <span class="lbl">Variant</span>
-      <span class="seg" role="group" aria-label="Harness variant">${["A", "B", "C"].map((v) =>
-        `<button type="button" data-variant="${v}" aria-pressed="${prefs.variant === v}" title="${esc(VARIANT_NOTE[v])}">${v}</button>`).join("")}</span>
-      <div class="seg-note">${esc(VARIANT_NOTE[prefs.variant])}</div>
-      <label class="lbl" for="model">Model</label>
-      <select id="model">${models().map((m) =>
-        `<option value="${esc(m.id)}"${m.id === model.id ? " selected" : ""}${m.available ? "" : " disabled"}>${esc(m.name)}${m.available ? "" : ` (${why})`}</option>`).join("")}</select>
-      ${keyHint}
-      <label class="check"><input type="checkbox" id="auto"${prefs.auto ? " checked" : ""}> Investigate as soon as a scenario is ready</label>
-      <div class="ctl-actions">
-        ${running
-          ? `<button type="button" class="btn danger" data-stop>Stop</button>`
-          : `<button type="button" class="btn primary" data-investigate${canInvestigate() ? "" : " disabled"}>${ICON.play}Investigate</button>`}
-        ${note}
-      </div>
-    </div>`;
-  if (html === lastControlsHtml) return;
-  const focus = document.activeElement?.id;
-  lastControlsHtml = html;
-  $("controls").innerHTML = html;
-  if (focus && $(focus)) $(focus).focus();
+/** Positive proof that this scenario's fault is in place now, so Start can skip the setup. */
+function setupReady(id) {
+  const j = runner.up ? runner.job : null;
+  if (!id || !j || j.scenario !== id || j.state === "running" || activeScenario()?.id !== id) return false;
+  return j.action === "investigate" || (j.action === "break" && j.state === "ready");
 }
 
-$("controls").addEventListener("click", (ev) => {
-  const v = ev.target.closest("[data-variant]")?.dataset.variant;
-  if (v) { prefs.variant = v; store.set("variant", v); renderControls(); renderMenuIfOpen(); return; }
-  if (ev.target.closest("[data-investigate]:not(:disabled)")) investigateNow();
-  if (ev.target.closest("[data-stop]")) stopJob();
-});
-$("controls").addEventListener("change", (ev) => {
-  if (ev.target.id === "model") { prefs.model = ev.target.value; store.set("model", prefs.model); }
-  if (ev.target.id === "auto") { prefs.auto = ev.target.checked; store.set("auto", prefs.auto); }
-  renderControls();
-  renderMenuIfOpen();
-});
+/**
+ * What steps 3 and 4 show, read from the runner, so a reload lands on the right step:
+ *   reset, reset-failed  restoring the healthy shop (step 1 shows it)
+ *   setup, setup-failed  setting up a scenario before its investigation
+ *   starting             set up; the investigation should start any moment
+ *   pending              an investigation started; its transcript isn't here yet
+ *   run                  the investigation of the cluster as it is now
+ */
+function context() {
+  const j = runner.up ? runner.job : null;
+  if (j && j.action !== "investigate" && j.state === "failed" && j.id === flow.dismissed) return null;
+  if (j?.action === "reset") {
+    if (j.state === "running") return { kind: "reset", job: j };
+    return j.state === "failed" ? { kind: "reset-failed", job: j } : null;
+  }
+  if (j?.action === "break") {
+    if (j.state === "running") return { kind: "setup", job: j };
+    if (j.state === "failed") return { kind: "setup-failed", job: j };
+    // The runner starts the investigation the moment the setup is ready; if it
+    // couldn't, it only says so in its terminal, so offer the button after a while.
+    return j.then ? { kind: "starting", job: j, late: Date.now() / 1000 - j.finished > 10 } : null;
+  }
+  if (j?.action === "investigate" && j.id !== inv.id) return { kind: "pending", job: j };
+  const v = currentInvestigation();
+  return v ? { kind: "run", v } : null;
+}
 
-const plan = () => ({ variant: prefs.variant, model: chosenModel().id });
+const scenarioOf = (ctx) => ctx?.job?.scenario ?? ctx?.v?.scenario ?? null;
+const planOf = (ctx) => ctx?.job?.then ?? ctx?.job?.plan ?? ctx?.v?.plan ?? null;
 
-async function investigateNow() {
-  const sc = activeScenario();
-  if (!sc) return;
-  showTab("investigation");
-  const r = await post("/api/investigate", { scenario: sc.id, ...plan() });
-  if (r?.body?.error && !r.body.job) flash(r.body.error);
+function openStep(ctx) {
+  if (ctx?.kind === "reset" || ctx?.kind === "reset-failed") return 1;
+  if (flow.override && !busy()) return flow.override;
+  if (ctx) return 3;
+  return flow.scenario ? 2 : 1;
+}
+
+/** A job the page hasn't seen yet closes a reopened step, so steps 3 and 4 follow it. */
+function noteJob() {
+  const id = runner.job?.id ?? null;
+  if (id === null || id === flow.seenJob) return;
+  if (flow.seenJob !== null) flow.override = null;
+  flow.seenJob = id;
+}
+
+// Each part is replaced only when its HTML changes, so polling never steals
+// focus, closes the model list or resets what you opened.
+const lastHtml = {};
+function put(id, html) {
+  if (lastHtml[id] === html) return;
+  lastHtml[id] = html;
+  const el = $(id);
+  const focus = el.contains(document.activeElement) ? document.activeElement : null;
+  const attr = focus && (focus.id ? ["id", focus.id] : [...focus.attributes].map((a) => [a.name, a.value]).find(([n]) => n.startsWith("data-")));
+  el.innerHTML = html;
+  if (attr) (attr[0] === "id" ? $(attr[1]) : el.querySelector(`[${attr[0]}="${CSS.escape(attr[1])}"]`))?.focus();
+}
+
+function headHtml(n, st, title, sum, action = "", chip = "") {
+  const inner = `<span class="step-num">${st === "done" ? ICON.check : n}</span>
+    <span class="step-text"><span class="step-title">${title}</span>${sum ? `<span class="step-sum">${esc(sum)}</span>` : ""}</span>${chip}${action ? `<span class="step-act">${action}</span>` : ""}`;
+  return action ? `<button type="button" class="step-head" data-goto="${n}">${inner}</button>` : `<div class="step-head">${inner}</div>`;
+}
+
+const spin = (cls = "") => `<span class="spinner ${cls}" style="width:10px;height:10px;border-width:1.5px" aria-hidden="true"></span>`;
+
+function step3Sum(ctx, run, v) {
+  if (!run) return ctx && flow.override ? "The last run is still here." : "Starts when you press Start.";
+  const now = Date.now() / 1000;
+  switch (ctx.kind) {
+    case "setup": return `Setting up the shop · ${clock(now - ctx.job.started)}`;
+    case "setup-failed": return "The setup failed.";
+    case "starting": return ctx.late ? "The investigation didn't start." : "Starting the investigation…";
+    case "pending": return "Starting the investigation…";
+    case "run": {
+      const calls = inv.events.slice(0, inv.shown).filter((e) => e.type === "tool_call").length;
+      return `${clock((v.finished ?? now) - v.started)} · ${plural(calls, "tool call")}`;
+    }
+  }
+  return "";
+}
+
+function step3Chip(ctx, run, v, playing) {
+  if (!run) return "";
+  if (ctx.kind === "setup") return `<span class="chip">${spin()}Setting up</span>`;
+  if (ctx.kind === "pending" || (ctx.kind === "starting" && !ctx.late)) return `<span class="chip agent">${spin("agent")}Starting</span>`;
+  if (ctx.kind !== "run") return `<span class="chip bad">Didn't start</span>`;
+  if (playing) return `<span class="chip agent">${spin("agent")}Investigating</span>`;
+  if (v.state === "failed") return `<span class="chip bad">${v.error === STOPPED ? "Stopped" : "Failed"}</span>`;
+  return "";
+}
+
+function phasesHtml(j) {
+  if (!j.phases?.length) return `<p class="hint">Starting…</p>`;
+  const now = Date.now() / 1000;
+  return `<ul class="phases">${j.phases.map((p, i) => {
+    const last = i === j.phases.length - 1;
+    const icon = last && j.state === "running" ? `<span class="spinner" aria-hidden="true"></span>`
+      : last && j.state === "failed" ? `<span class="ph-icon t-bad">${ICON.cross}</span>`
+      : `<span class="ph-icon">${ICON.check}</span>`;
+    return `<li${last && j.state === "running" ? ` class="now"` : ""}>${icon}<span>${esc(p.name)}</span><span class="secs">${clock(p.seconds ?? now - p.started)}</span></li>`;
+  }).join("")}</ul>`;
+}
+
+const AFTER = (lock) => ["2:Try another variant", "1:Another incident"].map((x) => {
+  const [n, label] = x.split(":");
+  return `<button type="button" class="btn small" data-goto="${n}"${lock ? " disabled" : ""}>${label}</button>`;
+}).join("") + `<button type="button" class="btn small" data-reset${lock ? " disabled" : ""}>Restore the healthy shop</button>`;
+
+function runStatusHtml(ctx, v, end, lock) {
+  if (!ctx) return "";
+  const j = ctx.job;
+  switch (ctx.kind) {
+    case "setup":
+      return `${phasesHtml(j)}<div class="actions"><button type="button" class="btn small danger" data-stop>Stop</button>
+        ${j.then ? `<span class="note">Then variant ${esc(j.then.variant)} investigates with ${esc(j.then.model_name)}.</span>` : ""}</div>`;
+    case "setup-failed":
+      return `${phasesHtml(j)}<div class="box bad" style="margin-top:12px"><strong>Couldn't set up ${esc(scenarioName(j.scenario, j.title))}</strong>${esc(j.error ?? "The setup failed.")} The shop may be half set up.</div>
+        <div class="actions"><button type="button" class="btn small primary" data-retry>Try again</button>
+        <button type="button" class="btn small" data-reset>Restore the healthy shop</button>
+        <button type="button" class="btn small" data-dismiss="${esc(j.id)}">Dismiss</button></div>`;
+    case "starting":
+      return ctx.late
+        ? `<div class="box warn"><strong>The investigation didn't start</strong>The shop is set up. The runner's terminal says why.</div>
+          <div class="actions"><button type="button" class="btn small primary" data-investigate>${ICON.play}Investigate</button></div>`
+        : `<p class="hint">The shop is ready. Starting the investigation…</p>`;
+    case "pending":
+      return `<p class="hint">Starting the investigation…</p>`;
+    case "run":
+      if (v.state === "running") {
+        return `<div class="actions" style="margin:0 0 4px"><button type="button" class="btn small danger" data-stop>Stop</button>
+          <span class="note">Variant ${esc(v.plan?.variant)} · ${esc(v.plan?.model_name)}</span></div>`;
+      }
+      if (v.state === "failed" && !end) {
+        return (v.error === STOPPED
+          ? `<p class="hint">Stopped before it reached a diagnosis.</p>`
+          : `<div class="box bad"><strong>The investigation didn't finish</strong>${esc(v.error)}</div>`) + `<div class="actions">${AFTER(lock)}</div>`;
+      }
+      return "";
+  }
+  return "";
+}
+
+function status1Html(ctx) {
+  if (ctx?.kind === "reset") {
+    const j = ctx.job;
+    return `<div class="status-row"><span class="spinner" aria-hidden="true"></span>
+      <div class="grow"><b>Restoring the healthy shop</b><div class="note">${esc(j.phase ?? "Starting")} · ${clock(Date.now() / 1000 - j.started)}</div></div>
+      <button type="button" class="btn small danger" data-stop>Stop</button></div>`;
+  }
+  if (ctx?.kind === "reset-failed") {
+    return `<div class="box bad" style="margin-bottom:12px"><strong>Couldn't restore the shop</strong>${esc(ctx.job.error ?? "The job failed.")}
+      <div class="actions"><button type="button" class="btn small" data-reset>Try again</button>
+      <button type="button" class="btn small" data-dismiss="${esc(ctx.job.id)}">Dismiss</button></div></div>`;
+  }
+  return flow.error?.step === 1 ? `<div class="box bad" style="margin-bottom:12px"><strong>Couldn't start</strong>${esc(flow.error.text)}</div>` : "";
+}
+
+function step2Html(lock) {
+  const model = chosenModel();
+  const sc = scenarioInfo(flow.scenario);
+  const reuse = setupReady(flow.scenario);
+  const sandboxDown = runner.up && runner.status && !runner.status.sandbox;
+  const claude = models().find((m) => m.id === "claude");
+  const why = sandboxDown ? "needs make sandbox" : "needs the API key";
+  const hint = !runner.up ? ""
+    : sandboxDown ? `<p class="note" style="margin-top:6px">The sandbox isn't running. Start it with <code>make sandbox</code>.</p>`
+    : claude && !claude.available ? `<p class="note" style="margin-top:6px">Claude needs the API key: put it in <code>.env</code> and run <code>make sandbox</code>.</p>` : "";
+  const can = runner.up && !lock && sc && model.available;
+  const how = !sc ? "Pick an incident first."
+    : reuse ? "The shop already has this fault, so it isn't set up again."
+    : "Sets up the scenario (about a minute), then investigates.";
+  const cost = !model.available ? ""
+    : model.id === "claude" ? `<span class="note cost">Calls ${esc(model.name)}: this run costs money.</span>`
+    : `<span class="note">Free: replays a hand-written solution, no API calls.</span>`;
+  const err = flow.error?.step === 2 ? `<div class="box bad"><strong>Couldn't start</strong>${esc(flow.error.text)}</div>` : "";
+  return `<span class="field-label" id="variant-label">Harness</span>
+    <div class="variants" role="radiogroup" aria-labelledby="variant-label">${VARIANTS.map((v) =>
+      `<button type="button" class="variant" role="radio" aria-checked="${prefs.variant === v.id}" data-variant="${v.id}">
+        <span class="v">${v.id}</span><span class="t">${esc(v.name)}</span><span class="d">${esc(v.note)}</span></button>`).join("")}</div>
+    <label class="field-label" for="model">Model</label>
+    <select id="model">${models().map((m) =>
+      `<option value="${esc(m.id)}"${m.id === model.id ? " selected" : ""}${m.available ? "" : " disabled"}>${esc(m.name)}${m.available ? "" : ` (${why})`}</option>`).join("")}</select>
+    ${hint}
+    <div class="start">
+      <button type="button" class="btn primary big" data-start${can ? "" : " disabled"}>${ICON.play}${reuse ? "Investigate" : "Break it and investigate"}</button>
+      <span class="note">${how}</span>
+      ${cost}
+      ${err}
+    </div>`;
+}
+
+function renderSteps() {
+  const ctx = context();
+  const resetting = ctx?.kind === "reset" || ctx?.kind === "reset-failed";
+  if (ctx && !resetting && !flow.override) flow.scenario = scenarioOf(ctx) ?? flow.scenario;
+  else if (!ctx && !flow.scenario && !flow.override && activeScenario()) flow.scenario = activeScenario().id;
+  const open = openStep(ctx);
+  const run = open === 3;
+  const v = ctx?.kind === "run" ? ctx.v : null;
+  const end = v ? inv.events.slice(0, inv.shown).find((e) => e.type === "run_end") : null;
+  const playing = Boolean(v && (v.state === "running" || inv.shown < inv.events.length));
+  const lock = busy() || ctx?.kind === "pending" || (ctx?.kind === "starting" && !ctx.late);
+  const stateOf = (n) => run
+    ? (n < 3 ? "done" : n === 3 ? (end ? "done" : "current") : end ? "current" : "pending")
+    : n < open ? "done" : n === open ? "current" : "pending";
+  [1, 2, 3, 4].forEach((n) => { $(`step-${n}`).className = `step ${stateOf(n)}`; });
+  $("body-1").hidden = open !== 1;
+  $("body-2").hidden = open !== 2;
+  $("body-3").hidden = !run;
+  $("body-4").hidden = !(run && end);
+  $("timeline").hidden = !v;
+
+  const canChange = runner.up && !lock;
+  const sc = scenarioInfo(flow.scenario);
+  const scName = flow.scenario ? scenarioName(flow.scenario, sc?.title ?? ctx?.job?.title ?? v?.title ?? flow.scenario) : "";
+  const p = (run && planOf(ctx)) || { variant: prefs.variant, model_name: chosenModel().name };
+  const s1 = stateOf(1), s2 = stateOf(2);
+  put("head-1", headHtml(1, s1, "Incident", s1 === "done" ? scName : "Pick what breaks in the shop.", s1 === "done" && canChange ? "Change" : ""));
+  put("head-2", headHtml(2, s2, "Investigator",
+    s2 === "done" ? `Variant ${p.variant} · ${variantName(p.variant)} · ${p.model_name ?? ""}` : s2 === "current" ? "Choose the harness and the model." : "",
+    s2 === "done" && canChange ? "Change" : ""));
+  put("head-3", headHtml(3, stateOf(3), "Investigate", step3Sum(ctx, run, v), !run && ctx && flow.override ? "Show" : "", step3Chip(ctx, run, v, playing)));
+  put("head-4", headHtml(4, stateOf(4), "Verdict", end ? diagnosisLabel(end.diagnosis) : "The diagnosis, checked against the answer key.", "",
+    end && v.grade ? gradeChip(v.grade) : end && v.state === "running" ? `<span class="chip">${spin()}Grading</span>` : ""));
+
+  put("notice", runner.up ? "" : `<div class="box warn"><strong>Start the runner to break things</strong>It's a small helper that sets up scenarios and runs the investigator for this page. In the project folder: <code>make runner</code></div>`);
+  put("status-1", status1Html(ctx));
+  const onCluster = activeScenario()?.id;
+  put("list-1", runner.scenarios.map((s) => {
+    const n = parseInt(s.id, 10);
+    return `<button type="button" class="sc" data-pick="${esc(s.id)}" title="${esc(`Alert: ${s.alert}`)}" aria-pressed="${flow.scenario === s.id}"${lock || !runner.up ? " disabled" : ""}>
+      <span class="n">${Number.isNaN(n) ? "" : n}</span><span class="t">${esc(s.title)}</span>${onCluster === s.id ? `<span class="tag">On the cluster</span>` : "<span></span>"}
+      <span class="a">Alert: ${esc(s.alert)}</span></button>`;
+  }).join(""));
+  const healthy = !onCluster && state?.ok && state.workloads.length > 0 && state.workloads.every((w) => w.health === "ok");
+  put("foot-1", runner.up ? `<button type="button" class="btn small" data-reset${lock || healthy ? " disabled" : ""}>Restore the healthy shop</button>
+    <span>${healthy ? "The shop is healthy." : "Puts every workload back to normal."}</span>` : "");
+  put("body-2", step2Html(lock));
+  put("run-status", runStatusHtml(ctx, v, end, lock));
+  const verdict = end ? verdictHtml(end, v) : "";
+  if ($("verdict").dataset.html !== verdict) {
+    $("verdict").dataset.html = verdict;
+    $("verdict").innerHTML = verdict;
+  }
+  put("next", end ? AFTER(lock) : "");
+
+  if (open !== flow.lastOpen) {
+    const first = flow.lastOpen === null;
+    flow.lastOpen = open;
+    if (!first) $(`step-${open}`).scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+
+async function start(id, p, reuse = setupReady(id)) {
+  if (!id) return;
+  flow.error = null;
+  const pick = { variant: p.variant, model: p.model };
+  const r = reuse
+    ? await post("/api/investigate", { scenario: id, ...pick })
+    : await post("/api/run", { scenario: id, investigate: pick });
+  if (!r) flow.error = { step: 2, text: "The runner didn't answer. Is make runner still running?" };
+  else if (r.body?.error && !r.body.job) flow.error = { step: 2, text: r.body.error };
+  if (flow.error) flow.override = 2;
+  renderSteps();
   pollInvestigation();
+}
+
+async function restore() {
+  flow.error = null;
+  flow.scenario = null;
+  flow.override = null;
+  const r = await post("/api/reset", {});
+  if (!r) flow.error = { step: 1, text: "The runner didn't answer. Is make runner still running?" };
+  else if (r.body?.error && !r.body.job) flow.error = { step: 1, text: r.body.error };
+  if (flow.error) flow.override = 1;
+  renderSteps();
 }
 
 async function stopJob() {
   await post("/api/cancel", {});
   pollRunner();
 }
+
+$("steps").addEventListener("click", (ev) => {
+  const t = ev.target;
+  const goto = t.closest("[data-goto]")?.dataset.goto;
+  if (goto) {
+    if (goto === "3") flow.override = null;
+    else if (!busy()) { flow.override = Number(goto); flow.error = null; }
+    renderSteps();
+    return;
+  }
+  const pick = t.closest("[data-pick]")?.dataset.pick;
+  if (pick) { flow.scenario = pick; flow.override = 2; flow.error = null; renderSteps(); return; }
+  const variant = t.closest("[data-variant]")?.dataset.variant;
+  if (variant) { prefs.variant = variant; store.set("variant", variant); renderSteps(); return; }
+  if (t.closest("[data-start]")) { start(flow.scenario, plan()); return; }
+  if (t.closest("[data-retry]")) { start(runner.job.scenario, runner.job.then ?? plan(), false); return; }
+  if (t.closest("[data-investigate]")) { start(runner.job.scenario, runner.job.then ?? plan(), true); return; }
+  if (t.closest("[data-reset]")) { restore(); return; }
+  if (t.closest("[data-stop]")) { stopJob(); return; }
+  const dismiss = t.closest("[data-dismiss]")?.dataset.dismiss;
+  if (dismiss) {
+    flow.dismissed = Number(dismiss);
+    try { sessionStorage.setItem("dismissedJob", dismiss); } catch {}
+    renderSteps();
+    return;
+  }
+  const q = t.closest("[data-quote]");
+  if (q) showQuote(q);
+});
+$("steps").addEventListener("change", (ev) => {
+  if (ev.target.id !== "model") return;
+  prefs.model = ev.target.value;
+  store.set("model", prefs.model);
+  renderSteps();
+});
 
 // ---------------------------------------------------------------------------
 // The investigation timeline: append-only, so polling never collapses what
@@ -1237,47 +1507,6 @@ function verdictHtml(end, v) {
   </div>`;
 }
 
-function welcomeHtml() {
-  return `<div class="welcome">
-    <svg width="34" height="34" viewBox="0 0 22 22" aria-hidden="true"><circle cx="9.5" cy="9.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.5 13.5l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-    <h3>No investigation yet</h3>
-    <ol>
-      <li>Open <b>Scenarios</b> and break something.</li>
-      <li>When the fault shows up, the investigator starts on its own${prefs.auto ? "" : " (turned off above: press Investigate)"}.</li>
-      <li>Follow each call here and on the graph, then read its diagnosis.</li>
-    </ol>
-  </div>`;
-}
-
-function renderRun() {
-  const v = inv.view;
-  const head = $("run-head");
-  if (!v) {
-    const welcome = welcomeHtml();
-    if (head.innerHTML !== welcome) head.innerHTML = welcome;
-    $("tab-investigation").innerHTML = "Investigation";
-    return;
-  }
-  const playing = v.state === "running" || inv.shown < inv.events.length;
-  const elapsed = clock((v.finished ?? Date.now() / 1000) - v.started);
-  const chip = playing
-    ? `<span class="chip agent"><span class="spinner agent" style="width:10px;height:10px;border-width:1.5px"></span>${esc(v.phase === "Investigating" || inv.events.length ? "Investigating" : v.phase ?? "Starting")}</span>`
-    : v.state === "failed" ? `<span class="chip bad">${v.error === "Stopped from the page." ? "Stopped" : "Failed"}</span>` : `<span class="chip">Done</span>`;
-  const calls = inv.events.slice(0, inv.shown).filter((e) => e.type === "tool_call").length;
-  const html = `<div class="run-head"><span class="title">${esc(scenarioName(v.scenario, v.title))}</span>${chip}</div>
-    <div class="run-meta">Variant ${esc(v.plan?.variant)} · ${esc(v.plan?.model_name)} · ${elapsed} · ${plural(calls, "call")}</div>
-    ${v.state === "failed" && v.error !== "Stopped from the page." ? `<div class="box bad" style="margin-top:10px"><strong>The investigation didn't finish</strong>${esc(v.error)}</div>` : ""}`;
-  if (head.innerHTML !== html) head.innerHTML = html;
-  $("tab-investigation").innerHTML = `Investigation${playing ? ` <span class="pulse" aria-label="running"></span>` : ""}`;
-
-  const end = inv.events.slice(0, inv.shown).find((e) => e.type === "run_end");
-  const verdict = end ? verdictHtml(end, v) : "";
-  if ($("verdict").dataset.html !== verdict) {
-    $("verdict").dataset.html = verdict;
-    $("verdict").innerHTML = verdict;
-  }
-}
-
 function resetTimeline() {
   inv.events = [];
   inv.shown = 0;
@@ -1290,15 +1519,13 @@ function revealNext() {
   if (inv.shown >= inv.events.length) { clearInterval(inv.timer); inv.timer = null; return; }
   const e = inv.events[inv.shown++];
   const html = eventHtml(e);
-  if (html) {
-    const panel = $("panel-investigation");
-    const atBottom = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 80;
-    $("timeline").insertAdjacentHTML("beforeend", html);
-    if (atBottom) panel.scrollTop = panel.scrollHeight;
-  }
-  renderRun();
+  const box = $("steps");
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  if (html) $("timeline").insertAdjacentHTML("beforeend", html);
+  renderSteps();
   markGraph();
   renderIncident();
+  if (html && atBottom && !$("body-3").hidden) box.scrollTop = box.scrollHeight;
 }
 
 function startReveal(instant) {
@@ -1322,7 +1549,6 @@ async function pollInvestigation() {
       inv.events.push(...(v.events ?? []));
       // Opening the page on a finished run shows it at once; a live one plays.
       startReveal(first && v.state !== "running");
-      if (!first) showTab("investigation");
     } else if (v) {
       inv.view = v;
       inv.events.push(...(v.events ?? []));
@@ -1333,10 +1559,9 @@ async function pollInvestigation() {
   } finally {
     inv.polling = false;
   }
-  renderRun();
+  renderSteps();
   markGraph();
   renderIncident();
-  renderControls();
 }
 
 // ---------------------------------------------------------------------------
@@ -1356,7 +1581,7 @@ async function runnerFetch(path, options = {}) {
 async function post(path, payload) {
   try {
     const r = await runnerFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    if (r.body.job) runner.job = r.body.job;
+    if (r.body.job) { runner.job = r.body.job; noteJob(); }
     return r;
   } catch {
     runner.up = false;
@@ -1365,9 +1590,6 @@ async function post(path, payload) {
     renderRunner();
   }
 }
-
-let flashMsg = null;
-function flash(text) { flashMsg = { text, until: Date.now() + 6000 }; renderJob(); }
 
 async function pollRunner() {
   try {
@@ -1379,6 +1601,7 @@ async function pollRunner() {
     runner.up = true;
     runner.job = r.body.job;
     runner.status = r.body.status ?? null;
+    noteJob();
   } catch {
     runner.up = false;
   }
@@ -1389,138 +1612,14 @@ async function pollRunner() {
   }
 }
 
-async function startJob(action, scenario) {
-  closeMenu();
-  const body = action === "reset" ? {} : { scenario, ...(prefs.auto && chosenModel().available ? { investigate: plan() } : {}) };
-  const r = await post(action === "reset" ? "/api/reset" : "/api/run", body);
-  if (r?.body?.error && !r.body.job) flash(r.body.error);
-}
-
-let lastJobHtml = null;
-function renderJob() {
-  const el = $("job");
-  const j = runner.up ? runner.job : null;
-  const now = Date.now() / 1000;
-  const what = j && (j.action === "reset" ? "the healthy shop" : scenarioName(j.scenario, j.title).replace(/^S/, "s"));
-  let html = "";
-  if (flashMsg && Date.now() < flashMsg.until) {
-    html = `<span class="icon t-bad">${ICON.bang}</span><div><div class="title">Couldn't start</div><div class="sub">${esc(flashMsg.text)}</div></div>`;
-  } else if (j?.action === "investigate") {
-    html = ""; // the banner and the Investigation tab show it
-  } else if (j?.state === "running") {
-    html = `<span class="icon spinner" aria-hidden="true"></span>
-      <div><div class="title">${j.action === "reset" ? "Restoring the healthy shop" : `Setting up ${esc(what)}`}</div>
-      <div class="sub">${esc(j.phase ?? "Starting")} · ${clock(now - j.started)}${j.then ? ` · then variant ${esc(j.then.variant)} investigates` : ""}</div>
-      <button type="button" class="link" data-cancel>Stop</button></div>`;
-  } else if (j?.state === "ready" && now - j.finished < 8) {
-    html = `<svg class="icon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="var(--ok)"/><path d="M4 7.2l2 2 4-4.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div><div class="title">${j.action === "reset" ? "The shop is healthy again" : `${esc(scenarioName(j.scenario, j.title))} is ready`}</div>
-      <div class="sub">Took ${clock(j.finished - j.started)}</div></div>`;
-  } else if (j?.state === "failed" && j.id !== dismissedJob) {
-    html = `<svg class="icon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="var(--bad)"/><path d="M4.5 4.5l5 5M9.5 4.5l-5 5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
-      <div><div class="title">Couldn't set up ${esc(what)}</div>
-      <div class="sub">${esc(j.error ?? "The job failed.")}</div>
-      <div class="sub">The shop may be half set up. Restore it from the Scenarios menu.</div>
-      <button type="button" class="link" data-dismiss="${esc(j.id)}">Dismiss</button></div>`;
-  }
-  if (html === lastJobHtml) return;
-  lastJobHtml = html;
-  el.innerHTML = html;
-  el.hidden = !html;
-}
-
-$("job").addEventListener("click", (ev) => {
-  if (ev.target.closest("[data-cancel]")) { stopJob(); return; }
-  const id = ev.target.closest("[data-dismiss]")?.dataset.dismiss;
-  if (!id) return;
-  dismissedJob = Number(id);
-  try { sessionStorage.setItem("dismissedJob", id); } catch {}
-  renderJob();
-});
-
-function renderMenu() {
-  let html;
-  if (!runner.up) {
-    html = `<div class="menu-head"><strong>The scenario runner isn't running</strong>
-      <p>It's a small helper that sets up scenarios and runs the investigator for this page. Start it in a terminal in the project folder:</p></div>
-      <div class="menu-note"><code>make runner</code></div>`;
-  } else {
-    const b = busy();
-    const active = activeScenario()?.id ?? null;
-    const marker = (isRunning, isActive) =>
-      isRunning ? `<span class="spinner" aria-label="Setting up"></span>` : isActive ? `<span class="tag">Active</span>` : "";
-    const items = runner.scenarios.map((s) => {
-      const n = parseInt(s.id, 10);
-      return `<button type="button" class="menu-item" role="menuitem" data-run="${esc(s.id)}" title="${esc(`Alert: ${s.alert}`)}"${b ? " disabled" : ""}>
-        <span class="n">${Number.isNaN(n) ? "" : n}</span><span class="t">${esc(s.title)}</span>
-        ${marker(b && runner.job.action === "break" && runner.job.scenario === s.id, active === s.id)}</button>`;
-    }).join("");
-    const m = chosenModel();
-    html = `<div class="menu-head"><strong>Break something</strong>
-        <p>Each scenario rebuilds the shop namespace and breaks one thing. Setup takes about a minute.</p></div>
-      ${items}
-      <div class="menu-sep"></div>
-      <button type="button" class="menu-item" role="menuitem" data-reset${b ? " disabled" : ""}>
-        <span class="n"></span><span class="t">Restore healthy shop</span>
-        ${marker(b && runner.job.action === "reset", !active && state?.ok)}</button>
-      <div class="menu-sep"></div>
-      <div class="menu-foot"><span class="agent-dot"></span>${prefs.auto
-        ? `Then variant ${esc(prefs.variant)} investigates with ${esc(m.name)}.`
-        : "The investigator waits for you to press Investigate."}</div>`;
-  }
-  if (html === lastMenuHtml) return;
-  const focusedKey = document.activeElement?.closest?.(".menu-item")?.dataset;
-  lastMenuHtml = html;
-  $("menu").innerHTML = html;
-  if (focusedKey) {
-    const sel = focusedKey.run ? `[data-run="${CSS.escape(focusedKey.run)}"]` : "[data-reset]";
-    $("menu").querySelector(sel)?.focus();
-  }
-}
-const renderMenuIfOpen = () => { if (menuOpen) renderMenu(); };
-
 function renderRunner() {
-  renderJob();
   renderHeader();
-  renderControls();
   renderIncident();
-  renderRun();
-  renderMenuIfOpen();
+  renderSteps();
 }
-
-function openMenu() {
-  menuOpen = true;
-  lastMenuHtml = "";
-  renderMenu();
-  $("menu").hidden = false;
-  $("menu-btn").setAttribute("aria-expanded", "true");
-  $("menu").querySelector(".menu-item:not(:disabled)")?.focus();
-  pollRunner();
-}
-
-function closeMenu(returnFocus = false) {
-  if (!menuOpen) return;
-  menuOpen = false;
-  $("menu").hidden = true;
-  $("menu-btn").setAttribute("aria-expanded", "false");
-  if (returnFocus) $("menu-btn").focus();
-}
-
-$("menu-btn").addEventListener("click", () => (menuOpen ? closeMenu() : openMenu()));
-$("menu").addEventListener("click", (ev) => {
-  const item = ev.target.closest(".menu-item:not(:disabled)");
-  if (!item) return;
-  if (item.dataset.run) startJob("break", item.dataset.run);
-  else if ("reset" in item.dataset) startJob("reset");
-});
-document.addEventListener("click", (ev) => {
-  if (menuOpen && !ev.target.closest(".menu-wrap")) closeMenu();
-});
 
 // Evidence quotes jump to the call they cite and mark the quoted text.
-$("verdict").addEventListener("click", (ev) => {
-  const q = ev.target.closest("[data-quote]");
-  if (!q) return;
+function showQuote(q) {
   const call = document.getElementById(`call-${q.dataset.quote}`);
   if (!call) return;
   call.open = true;
@@ -1532,12 +1631,12 @@ $("verdict").addEventListener("click", (ev) => {
   pre.querySelector("mark")?.scrollIntoView({ block: "nearest" });
   call.classList.add("flash");
   setTimeout(() => call.classList.remove("flash"), 1600);
-});
+}
 
 function select(name) {
   selected = selected === name ? null : name;
+  if (selected) showEvents = false;
   history.replaceState(null, "", selected ? `#${encodeURIComponent(selected)}` : location.pathname);
-  if (selected) showTab("workload");
   render();
 }
 
@@ -1550,9 +1649,7 @@ $("graph").addEventListener("keydown", (ev) => {
   if (node && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); select(node.dataset.name); }
 });
 document.addEventListener("keydown", (ev) => {
-  if (ev.key !== "Escape") return;
-  if (menuOpen) closeMenu(true);  // the menu first, then the details panel
-  else if (selected) select(null);
+  if (ev.key === "Escape" && (selected || showEvents)) closePopover();
 });
 
 let resizeTimer;
@@ -1561,13 +1658,13 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => { lastGraphKey = ""; renderGraph(); }, 100);
 });
 
-showTab(selected ? "workload" : "investigation");
-renderRun();
+renderSteps();
+renderPopover();
 tick();
 pollRunner();
 setInterval(tick, 2000);
 setInterval(pollRunner, 1500);
-setInterval(() => { renderHeader(); renderSide(); renderJob(); renderRun(); renderIncident(); }, 1000);
+setInterval(() => { renderHeader(); renderSteps(); renderIncident(); renderPopover(); }, 1000);
 </script>
 </body>
 </html>
