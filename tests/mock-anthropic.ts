@@ -13,7 +13,7 @@
 // Unit tests start it in-process; `make verify-model-path` runs it as a
 // container the egress gateway forwards to:
 //
-//   MOCK_SCRIPT=06-service-selector MOCK_EXPECT_KEY=sk-ant-... node tests/mock-anthropic.ts
+//   MOCK_SCRIPT=01-service-selector MOCK_EXPECT_KEY=sk-ant-... node tests/mock-anthropic.ts
 import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { FAKE_SCRIPTS, fakeScript, ScriptedModel, type ScriptStep } from "../harness/fake.ts";

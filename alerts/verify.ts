@@ -14,7 +14,7 @@
 // one fault often shows more than one symptom.
 //
 //   node alerts/verify.ts                                 every scenario
-//   node alerts/verify.ts --scenario 06-service-selector  one
+//   node alerts/verify.ts --scenario 01-service-selector  one
 //
 // Replaces whatever runs in the cluster. Logs go to runs/verify-alerts-<time>/.
 import { spawn } from "node:child_process";

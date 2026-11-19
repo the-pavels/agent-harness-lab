@@ -1,7 +1,7 @@
 // One scenario eval: set up the scenario, run the harness once, grade the run.
 //
-//   node evals/run.ts --scenario 06-service-selector --variant A --model fake:06-service-selector
-//   node evals/run.ts --scenario 06-service-selector --variant A --model anthropic:claude-opus-5-5 --effort medium
+//   node evals/run.ts --scenario 01-service-selector --variant A --model fake:01-service-selector
+//   node evals/run.ts --scenario 01-service-selector --variant A --model anthropic:claude-opus-5-5 --effort medium
 //
 // Options:
 //   --no-setup      use the cluster as it is (the page's runner sets it up first)
@@ -47,7 +47,7 @@ const { values } = parseArgs({
   },
 });
 const scenario = values.scenario ?? fail("--scenario is required");
-const model = values.model ?? fail("--model is required, for example fake:06-service-selector");
+const model = values.model ?? fail("--model is required, for example fake:01-service-selector");
 const scenarioDir = join(ROOT, "scenarios", scenario);
 if (!/^[\w-]+$/.test(scenario) || !existsSync(join(scenarioDir, "expected.json"))) fail(`no scenario "${scenario}"`);
 

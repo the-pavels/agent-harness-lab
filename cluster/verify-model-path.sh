@@ -6,7 +6,7 @@
 #
 # The stand-in rejects what the real API rejects for Claude Opus 5.5 (wrong key,
 # a changed conversation prefix, a thinking block not replayed unchanged,
-# forced tool_choice, ...). Scenario 06 runs as a real eval with the model
+# forced tool_choice, ...). Scenario 1 runs as a real eval with the model
 # anthropic:claude-opus-5-5, so it grades like any other run.
 #
 # On exit, whatever happens: the stand-in is removed, the gateway goes back to
@@ -34,7 +34,7 @@ printf 'ANTHROPIC_API_KEY=%s\n' "$key" > "$envfile"
 docker rm -f "$mock" >/dev/null 2>&1 || true
 docker run -d --name "$mock" --network "k3d-$CLUSTER" \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
-  -e MOCK_SCRIPT=06-service-selector -e MOCK_EXPECT_KEY="$key" \
+  -e MOCK_SCRIPT=01-service-selector -e MOCK_EXPECT_KEY="$key" \
   -v "$here/tests/mock-anthropic.ts:/app/tests/mock-anthropic.ts:ro" \
   --entrypoint node "$HARNESS_IMAGE" tests/mock-anthropic.ts >/dev/null
 make -C "$here" --no-print-directory sandbox EGRESS_ENV_FILE="$envfile" EGRESS_UPSTREAM="http://$mock:8080"
@@ -42,7 +42,7 @@ make -C "$here" --no-print-directory sandbox EGRESS_ENV_FILE="$envfile" EGRESS_U
 # Results go to a temporary folder: they are the stand-in's, not the model's,
 # and must never end up in a results table built from runs/.
 status=0
-node "$here/evals/run.ts" --scenario 06-service-selector --variant A --model anthropic:claude-opus-5-5 --results "$(mktemp -d)" || status=$?
+node "$here/evals/run.ts" --scenario 01-service-selector --variant A --model anthropic:claude-opus-5-5 --results "$(mktemp -d)" || status=$?
 
 # Read each log once. (Piping docker logs into grep -q races under pipefail:
 # grep exits at the first match and docker logs fails on the closed pipe.)

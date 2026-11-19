@@ -1,4 +1,4 @@
-# Scenario 10: a latency alert, and the agent has no metrics tool to check it.
+# Scenario 3: a latency alert, and the agent has no metrics tool to check it.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

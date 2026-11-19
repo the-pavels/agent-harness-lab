@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Scenario 11: catalog is OOMKilled while cart logs unrelated errors.
+# Scenario 4: catalog is OOMKilled while cart logs unrelated errors.
 source "$(dirname "$0")/../lib.sh"
 cart_noisy() { k logs deployment/cart --tail=100 | grep -q "price sync failed"; }
 ready_except catalog

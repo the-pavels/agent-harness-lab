@@ -1,4 +1,4 @@
-# Scenario 11: catalog's memory limit (16Mi) is below what the process needs,
+# Scenario 4: catalog's memory limit (16Mi) is below what the process needs,
 # and a healthy cart's price sync logs ERROR lines.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

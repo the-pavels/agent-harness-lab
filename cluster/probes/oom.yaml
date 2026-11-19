@@ -1,4 +1,4 @@
-# Scenario 11 depends on this: a container over its memory limit must be
+# Scenario 4 depends on this: a container over its memory limit must be
 # killed with reason OOMKilled.
 apiVersion: v1
 kind: Pod

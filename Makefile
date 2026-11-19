@@ -11,7 +11,7 @@
 #   make runner     lets the page set up scenarios and start investigations
 #   make check      type-check the harness and run its tests (no cluster needed)
 #   make alerts     print the shop's alerts as they fire and resolve
-#   make eval SCENARIO=06-service-selector MODEL=fake:06-service-selector
+#   make eval SCENARIO=01-service-selector MODEL=fake:01-service-selector
 
 K3S_VERSION := v1.36.4
 K3S_IMAGE   := rancher/k3s:$(K3S_VERSION)-k3s1
@@ -90,7 +90,7 @@ reset-shop:
 
 # One fault scenario, from an empty namespace: apply the broken shop, bring
 # the rest up, start traffic, wait until the fault is visible.
-#   make break SCENARIO=11-red-herring
+#   make break SCENARIO=04-red-herring
 # The scenario's name and alert go to a ConfigMap in the viz namespace for the
 # topology page. Never into shop: the investigator can read that namespace.
 SCENARIO ?=
@@ -111,7 +111,7 @@ break: images
 alerts: node_modules $(KUBECTL)
 	node alerts/watch.ts
 
-# Every scenario's first alert must match its alert.txt exactly; 09 and 10,
+# Every scenario's first alert must match its alert.txt exactly; 02 and 03,
 # whose alerts are injected, must page nothing. Replaces what runs in the
 # cluster and takes about 3 minutes per scenario. SCENARIO=<name> for one.
 verify-alerts: node_modules $(KUBECTL)

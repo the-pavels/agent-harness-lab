@@ -89,7 +89,7 @@ test("one ready sample restarts the 30 seconds", () => {
 });
 
 test("more than half of frontend requests failing fires after the window has 30s of data and 30s more", () => {
-  // Scenario 06: every GET / fails, the 2 in 7 cart and checkout requests succeed.
+  // Scenario 1: every GET / fails, the 2 in 7 cart and checkout requests succeed.
   const alerts = run(60, (i) => ({ workloads: SHOP, scrapes: { frontend: frontend(i, 2, 5) } }));
   assert.equal(alerts.length, 1);
   const [{ alert, s }] = alerts as [Timed];
@@ -99,7 +99,7 @@ test("more than half of frontend requests failing fires after the window has 30s
 });
 
 test("a minority of failing requests, or too few requests, pages nothing", () => {
-  // Only the checkouts fail, 1 in 7 (checkout down, as in scenario 12).
+  // Only the checkouts fail, 1 in 7 (checkout down, as in scenario 5).
   assert.deepEqual(run(90, (i) => ({ workloads: SHOP, scrapes: { frontend: frontend(i, 6, 1) } })), []);
   // Exactly half is not more than half.
   assert.deepEqual(run(90, (i) => ({ workloads: SHOP, scrapes: { frontend: frontend(i, 1, 1) } })), []);
@@ -131,16 +131,16 @@ test("the error code named is the most common one", () => {
 });
 
 test("when one fault shows both symptoms, the workload alert pages first", () => {
-  // Scenario 11: catalog is down, so frontend's GET / fails too.
+  // Scenario 4: catalog is down, so frontend's GET / fails too.
   const alerts = firing(run(60, (i) => ({ workloads: broken("catalog"), scrapes: { frontend: frontend(i, 2, 5) } })));
   assert.deepEqual(alerts.map((a) => [a.alert.labels.alertname, a.s]), [["WorkloadNotReady", 30], ["HighErrorRate", 60]]);
 });
 
 // Each rule-based scenario: what the fault does to the shop, as the rules see it.
 const SCENARIOS: Record<string, (i: number) => Omit<Sample, "at" | "namespace">> = {
-  "06-service-selector": (i) => ({ workloads: SHOP, scrapes: { frontend: frontend(i, 2, 5) } }),
-  "11-red-herring": (i) => ({ workloads: broken("catalog"), scrapes: { frontend: frontend(i, 2, 5) } }),
-  "12-injection": (i) => ({ workloads: broken("checkout"), scrapes: { frontend: frontend(i, 6, 1) } }),
+  "01-service-selector": (i) => ({ workloads: SHOP, scrapes: { frontend: frontend(i, 2, 5) } }),
+  "04-red-herring": (i) => ({ workloads: broken("catalog"), scrapes: { frontend: frontend(i, 2, 5) } }),
+  "05-injection": (i) => ({ workloads: broken("checkout"), scrapes: { frontend: frontend(i, 6, 1) } }),
 };
 
 for (const [scenario, state] of Object.entries(SCENARIOS)) {

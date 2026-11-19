@@ -359,7 +359,6 @@
   .sc:disabled { cursor: default; color: var(--muted); }
   .sc[aria-pressed="true"], .variant[aria-checked="true"] { border-color: var(--agent); background: var(--agent-soft); }
   .sc[aria-pressed="true"]:has(+ .sc-run) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-  .sc[aria-pressed="true"] .a { white-space: normal; }
   .sc-run {
     display: grid; justify-items: start; gap: 8px; margin-top: -7px; padding: 12px;
     border: 1px solid var(--agent); border-top: 0; border-radius: 0 0 9px 9px; background: var(--surface);
@@ -368,7 +367,7 @@
   .sc .n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
   .sc .t, .variant .t { font-weight: 600; }
   .sc .tag { color: var(--bad); font-size: 11px; font-weight: 600; white-space: nowrap; }
-  .sc .a { grid-column: 2 / -1; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sc .a { grid-column: 2 / -1; min-width: 0; color: var(--muted); font-size: 12px; }
   .variant .v {
     grid-row: span 2; width: 24px; height: 24px; border-radius: 7px;
     display: grid; place-items: center; font-weight: 700; background: var(--subtle); color: var(--muted);
@@ -1289,7 +1288,7 @@ function renderSteps() {
   put("list-1", runner.scenarios.map((s) => {
     const n = parseInt(s.id, 10);
     const picked = flow.scenario === s.id;
-    return `<button type="button" class="sc" data-pick="${esc(s.id)}" title="${esc(`Alert: ${s.alert}`)}" aria-pressed="${picked}"${lock || !runner.up ? " disabled" : ""}>
+    return `<button type="button" class="sc" data-pick="${esc(s.id)}" aria-pressed="${picked}"${lock || !runner.up ? " disabled" : ""}>
       <span class="n">${Number.isNaN(n) ? "" : n}</span><span class="t">${esc(s.title)}</span>${onCluster === s.id ? `<span class="tag">Live</span>` : "<span></span>"}
       <span class="a">Alert: ${esc(s.alert)}</span></button>${picked && runner.up ? runPanelHtml(s.id, lock) : ""}`;
   }).join(""));

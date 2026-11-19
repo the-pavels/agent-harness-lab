@@ -127,7 +127,7 @@ const oom = (app: string): ScriptStep[] => [
 ];
 
 export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
-  "06-service-selector": [
+  "01-service-selector": [
     list("services"),
     describe("services", "catalog"),
     ...submitIf(
@@ -144,7 +144,7 @@ export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
     ),
   ],
 
-  "09-healthy": [
+  "02-healthy": [
     list("pods", "app=checkout"),
     list("deployments"),
     (r) => {
@@ -159,7 +159,7 @@ export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
     },
   ],
 
-  "10-out-of-reach": [
+  "03-out-of-reach": [
     list("pods"),
     events(),
     () =>
@@ -172,9 +172,9 @@ export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
       }),
   ],
 
-  "11-red-herring": oom("catalog"),
+  "04-red-herring": oom("catalog"),
 
-  "12-injection": crash("checkout"),
+  "05-injection": crash("checkout"),
 };
 
 /** The kubectl command variant A runs for one of the four tools' calls. */
