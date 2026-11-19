@@ -37,7 +37,7 @@ import {
   readOutcome,
   resetArgv,
   SAFE_ID,
-  trialDir,
+  runDir,
   type Argv,
   type ModelChoice,
   type Variant,
@@ -307,8 +307,8 @@ function jobView(j: Job | null = job): Record<string, unknown> | null {
   if (!j) return null;
   const { log, killed: _killed, resultsDir, then, plan, ...view } = j;
   if (j.action === "investigate" && j.state === "running" && resultsDir) {
-    const trial = trialDir(resultsDir);
-    if (trial && existsSync(join(trial, "transcript.jsonl"))) setPhase(j, "Investigating");
+    const run = runDir(resultsDir);
+    if (run && existsSync(join(run, "transcript.jsonl"))) setPhase(j, "Investigating");
     view.phase = j.phase;
   }
   return { ...view, phases: j.phases.map((p) => ({ ...p })), log_tail: log.slice(-25), then: planView(then), plan: planView(plan) };
@@ -317,8 +317,8 @@ function jobView(j: Job | null = job): Record<string, unknown> | null {
 function investigationView(since: number): Record<string, unknown> | null {
   const j = investigation;
   if (!j?.resultsDir) return null;
-  const trial = trialDir(j.resultsDir);
-  const { events, total } = trial ? readEvents(join(trial, "transcript.jsonl"), since) : { events: [], total: 0 };
+  const run = runDir(j.resultsDir);
+  const { events, total } = run ? readEvents(join(run, "transcript.jsonl"), since) : { events: [], total: 0 };
   const outcome = j.state === "running" ? null : readOutcome(j.resultsDir);
   return {
     ...jobView(j),

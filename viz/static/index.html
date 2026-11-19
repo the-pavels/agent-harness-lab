@@ -164,7 +164,7 @@
   .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
   .c-ok { background: var(--ok); } .c-warn { background: var(--warn); }
   .c-bad { background: var(--bad); } .c-unknown { background: var(--unknown); }
-  .t-ok { color: var(--ok); } .t-warn { color: var(--warn); }
+  .t-warn { color: var(--warn); }
   .t-bad { color: var(--bad); } .t-unknown { color: var(--muted); }
 
   /* Layout */
@@ -189,7 +189,6 @@
   .incident .label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--bad); }
   .incident.resolved .label { color: var(--agent); }
   .incident .text { flex: 1; min-width: 200px; font-weight: 500; overflow-wrap: anywhere; }
-  .incident .when { color: var(--muted); font-weight: 400; margin-left: 6px; }
   .incident .side { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 
   .canvas-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
@@ -388,7 +387,6 @@
   .chip.ok { background: var(--ok-soft); color: var(--ok); }
   .chip.bad { background: var(--bad-soft); color: var(--bad); }
   .chip.warn { background: var(--warn-soft); color: var(--warn); }
-  .chip.plain { font-weight: 500; }
 
   .timeline { list-style: none; margin: 16px 0 0; padding: 0; position: relative; }
   .timeline::before { content: ""; position: absolute; left: 11px; top: 6px; bottom: 6px; width: 1px; background: var(--border); }

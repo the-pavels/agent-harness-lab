@@ -1,17 +1,17 @@
-// The runner's fixed commands and its transcript reader.
+// The runner's fixed commands, its transcript reader and how it finds a finished run.
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { breakArgv, CLAUDE_MODEL, FIELD_CAP, gatewayKeyState, investigateArgv, readEvents } from "../../runner/lib.ts";
+import { breakArgv, CLAUDE_MODEL, FIELD_CAP, gatewayKeyState, investigateArgv, readEvents, readOutcome, runDir } from "../../runner/lib.ts";
 
 const KNOWN = ["01-bad-image", "12-injection"];
 const DIR = "/Users/x/myharness/investigations/2026-11-18T19-00-00-3";
 
 test("an investigation request can only become one fixed make eval command", () => {
   assert.deepEqual(investigateArgv({ scenario: "12-injection", variant: "C", model: "claude", resultsDir: DIR }, KNOWN), [
-    "make", "--no-print-directory", "eval", "SCENARIO=12-injection", "VARIANT=C", `MODEL=${CLAUDE_MODEL}`, "TRIALS=1", `EVAL_FLAGS=--no-setup --results ${DIR}`,
+    "make", "--no-print-directory", "eval", "SCENARIO=12-injection", "VARIANT=C", `MODEL=${CLAUDE_MODEL}`, `EVAL_FLAGS=--no-setup --results ${DIR}`,
   ]);
   assert.equal(investigateArgv({ scenario: "01-bad-image", variant: "A", model: "scripted", resultsDir: DIR }, KNOWN)?.[5], "MODEL=fake:01-bad-image");
   const bad: [string, unknown, unknown, string][] = [
@@ -59,4 +59,19 @@ test("the gateway's key state comes from its latest start line", () => {
   assert.equal(gatewayKeyState("… API key loaded\n… no API key (model calls are refused)\n"), "missing");
   assert.equal(gatewayKeyState("… no API key (model calls are refused)\n… API key loaded\n"), "loaded");
   assert.equal(gatewayKeyState(""), "unknown");
+});
+
+test("the outcome is read from the run folder evals/run.ts writes, once result.json exists", () => {
+  const results = mkdtempSync(join(tmpdir(), "runner-test-"));
+  assert.equal(runDir(join(results, "missing")), null);
+  assert.equal(runDir(results), null);
+  const run = join(results, "2026-11-19T08-00-00-07-unschedulable-C");
+  mkdirSync(run);
+  writeFileSync(join(results, "stray.txt"), "");
+  assert.equal(runDir(results), run);
+  assert.equal(readOutcome(results), null, "no result.json yet: still running");
+  writeFileSync(join(run, "result.json"), JSON.stringify({ outcome: "submitted" }));
+  writeFileSync(join(run, "grade.json"), JSON.stringify({ pass: true }));
+  writeFileSync(join(run, "summary.json"), JSON.stringify({ pass: true, costUsd: 0.42 }));
+  assert.deepEqual(readOutcome(results), { result: { outcome: "submitted" }, grade: { pass: true }, costUsd: 0.42 });
 });

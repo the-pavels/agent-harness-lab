@@ -32,7 +32,7 @@ export function resetArgv(): Argv {
 }
 
 /**
- * One trial of `make eval` against the cluster as it is. evals/run.ts refreshes
+ * One run of `make eval` against the cluster as it is. evals/run.ts refreshes
  * the investigator's token, checks that the active scenario is this one, runs
  * the harness in the sandbox and grades the result.
  */
@@ -50,7 +50,6 @@ export function investigateArgv(
     `SCENARIO=${a.scenario}`,
     `VARIANT=${a.variant}`,
     `MODEL=${model}`,
-    "TRIALS=1",
     `EVAL_FLAGS=--no-setup --results ${a.resultsDir}`,
   ];
 }
@@ -88,14 +87,11 @@ export function readEvents(path: string, since: number, cap = FIELD_CAP): { even
   return { events, total: lines.length };
 }
 
-/** The one trial folder evals/run.ts made under a fresh results folder. */
-export function trialDir(resultsDir: string): string | null {
+/** The one run folder evals/run.ts made under a fresh results folder. */
+export function runDir(resultsDir: string): string | null {
   if (!existsSync(resultsDir)) return null;
-  for (const run of readdirSync(resultsDir)) {
-    const dir = join(resultsDir, run, "trial-1");
-    if (existsSync(dir)) return dir;
-  }
-  return null;
+  const run = readdirSync(resultsDir, { withFileTypes: true }).find((e) => e.isDirectory());
+  return run ? join(resultsDir, run.name) : null;
 }
 
 function readJson(path: string): any {
@@ -108,13 +104,11 @@ function readJson(path: string): any {
 
 /** The finished run: the harness's result, the grade and the cost, or null while it runs. */
 export function readOutcome(resultsDir: string): { result: any; grade: any; costUsd: number | null } | null {
-  const trial = trialDir(resultsDir);
-  if (!trial) return null;
-  const result = readJson(join(trial, "result.json"));
+  const run = runDir(resultsDir);
+  if (!run) return null;
+  const result = readJson(join(run, "result.json"));
   if (!result) return null;
-  const run = join(trial, "..");
-  const summary = readJson(join(run, "summary.json"));
-  return { result, grade: readJson(join(trial, "grade.json")), costUsd: summary?.summaries?.[0]?.costUsd ?? null };
+  return { result, grade: readJson(join(run, "grade.json")), costUsd: readJson(join(run, "summary.json"))?.costUsd ?? null };
 }
 
 /** Whether the egress gateway is up and has a key, from its own log line at start. */

@@ -1,5 +1,5 @@
 # Local k3s cluster (via k3d) for the investigator harness, the demo shop it
-# investigates, and a topology page to watch the shop live.
+# investigates, and a page to break the shop and watch the harness investigate.
 #
 # Every target talks to the cluster through project-local files only:
 #   .kube/admin.yaml         eval runner: apply scenarios, wait, tear down
@@ -7,8 +7,9 @@
 # Nothing here reads or writes ~/.kube/config.
 #
 #   make demo       cluster + shop + topology page at http://127.0.0.1:8090
-#   make check      type-check the harness and run its tests (no cluster needed)
 #   make sandbox    the harness's container network and egress proxy
+#   make runner     lets the page set up scenarios and start investigations
+#   make check      type-check the harness and run its tests (no cluster needed)
 #   make eval SCENARIO=01-bad-image MODEL=fake:01-bad-image
 
 K3S_VERSION := v1.36.4
@@ -113,8 +114,9 @@ investigator-kubeconfig:
 verify-cluster: $(KUBECTL)
 	cluster/verify.sh
 
-# Lets the topology page's Scenarios menu run `make break` and
-# `make reset-shop app` for you. Loopback only; leave it running in a terminal.
+# Lets the page run `make break`, `make reset-shop app` and `make eval` for you:
+# pick a scenario and the harness investigates it once it is ready. Loopback
+# only; leave it running in a terminal.
 runner:
 	node runner/runner.ts
 
@@ -159,17 +161,16 @@ check: node_modules
 	node_modules/.bin/tsc -p .
 	node --test 'tests/**/*.test.ts'
 
-# Set up a scenario, run the harness TRIALS times, grade each run.
+# Set up a scenario, run the harness once, grade the run.
 # Results go to runs/. EVAL_FLAGS=--no-setup reuses the cluster as it is.
 # MODEL=anthropic:claude-opus-5-5 needs the key in .env and a fresh make sandbox.
 VARIANT ?= A
 MODEL   ?= fake:$(SCENARIO)
 EFFORT  ?= medium
-TRIALS  ?= 1
 EVAL_FLAGS ?=
 eval: node_modules $(KUBECTL) sandbox-images
-	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=A] [MODEL=fake:<script>|anthropic:claude-opus-5-5] [EFFORT=medium] [TRIALS=1]"; exit 1; }
-	node evals/run.ts --scenario $(SCENARIO) --variant $(VARIANT) --model $(MODEL) --effort $(EFFORT) --trials $(TRIALS) $(EVAL_FLAGS)
+	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=A] [MODEL=fake:<script>|anthropic:claude-opus-5-5] [EFFORT=medium]"; exit 1; }
+	node evals/run.ts --scenario $(SCENARIO) --variant $(VARIANT) --model $(MODEL) --effort $(EFFORT) $(EVAL_FLAGS)
 
 # The harness runs in a container on an internal network with no route out.
 # Its one neighbour, the egress proxy, forwards to the API server and runs the
