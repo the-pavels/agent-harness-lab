@@ -19,7 +19,8 @@
 //   ANTHROPIC_API_KEY        the key; without it the gateway refuses model calls
 //   TOKEN_CEILING            tokens the gateway forwards before refusing (default 10,000,000)
 //   MAX_TOKENS_PER_REQUEST   cap on max_tokens (default 32000)
-//   ALLOW_MODELS, ALLOW_BETAS, UPSTREAM_URL, API_TARGET (for tests and other setups)
+//   ALLOW_MODELS (default: Claude Opus 5.5 and Claude Haiku 5.5), ALLOW_BETAS,
+//   UPSTREAM_URL, API_TARGET (for tests and other setups)
 import { connect, createServer as createTcpServer, type Socket } from "node:net";
 import { KEY_PATTERN, modelGateway } from "./gateway.ts";
 
@@ -68,7 +69,7 @@ const apiPort = Number(API_TARGET.slice(API_TARGET.lastIndexOf(":") + 1));
 createTcpServer((client) => pipeBoth(client, connect(apiPort, apiHost))).listen(6443, () => log(`egress: :6443 forwards to ${API_TARGET}`));
 
 // :8080, the model gateway.
-const models = list(process.env.ALLOW_MODELS ?? "claude-opus-5-5");
+const models = list(process.env.ALLOW_MODELS ?? "claude-opus-5-5,claude-haiku-5-5");
 const tokenCeiling = whole("TOKEN_CEILING", 10_000_000);
 modelGateway({
   apiKey: rawKey || undefined,

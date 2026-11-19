@@ -6,11 +6,11 @@ import { join } from "node:path";
 export const VARIANTS = ["bare", "full"] as const;
 export type Variant = (typeof VARIANTS)[number];
 
-/** claude: the real model through the egress gateway. scripted: the hand solution, no API calls. */
-export const MODEL_CHOICES = ["claude", "scripted"] as const;
+/** opus and haiku: real models through the egress gateway. scripted: the hand solution, no API calls. */
+export const MODEL_CHOICES = ["opus", "haiku", "scripted"] as const;
 export type ModelChoice = (typeof MODEL_CHOICES)[number];
-export const CLAUDE_MODEL = "anthropic:claude-opus-5-5";
-export const MODEL_NAMES: Record<ModelChoice, string> = { claude: "Claude Opus 5.5", scripted: "Scripted (no API calls)" };
+export const MODEL_IDS: Record<Exclude<ModelChoice, "scripted">, string> = { opus: "anthropic:claude-opus-5-5", haiku: "anthropic:claude-haiku-5-5" };
+export const MODEL_NAMES: Record<ModelChoice, string> = { opus: "Claude Opus 5.5", haiku: "Claude Haiku 5.5", scripted: "Scripted (no API calls)" };
 
 /** Scenario folder names, and anything else the runner passes to make, must match this. */
 export const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -42,7 +42,7 @@ export function investigateArgv(
 ): Argv | null {
   if (!SAFE_ID.test(a.scenario) || !known.includes(a.scenario)) return null;
   if (!isVariant(a.variant) || !isModelChoice(a.model) || !SAFE_PATH.test(a.resultsDir)) return null;
-  const model = a.model === "claude" ? CLAUDE_MODEL : `fake:${a.scenario}`;
+  const model = a.model === "scripted" ? `fake:${a.scenario}` : MODEL_IDS[a.model];
   return [
     "make",
     "--no-print-directory",

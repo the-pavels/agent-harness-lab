@@ -139,14 +139,14 @@ async function refreshGateway(): Promise<void> {
   gateway.key = running ? gatewayKeyState((await docker(["logs", "harness-egress"])) ?? "") : "unknown";
 }
 
-// Both models run the harness in the sandbox; Claude also needs the key.
+// Every model runs the harness in the sandbox; the real ones also need the key.
 function modelAvailable(model: ModelChoice): boolean {
   return gateway.sandbox && (model === "scripted" || gateway.key === "loaded");
 }
 
 function unavailable(model: ModelChoice): string {
   if (!gateway.sandbox) return "The sandbox isn't running: run make sandbox";
-  return model === "claude" ? "Claude needs the API key: add it to .env and run make sandbox" : "unavailable";
+  return model === "scripted" ? "unavailable" : "Claude needs the API key: add it to .env and run make sandbox";
 }
 
 function statusView(): Record<string, unknown> {

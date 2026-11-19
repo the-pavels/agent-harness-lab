@@ -1051,12 +1051,12 @@ $("events-btn").addEventListener("click", () => {
 // around, then ask the investigator.
 
 function models() {
-  return runner.status?.models ?? [{ id: "claude", name: "Claude Opus 5.5", available: false }, { id: "scripted", name: "Scripted (no API calls)", available: false }];
+  return runner.status?.models ?? [{ id: "opus", name: "Claude Opus 5.5", available: false }, { id: "haiku", name: "Claude Haiku 5.5", available: false }, { id: "scripted", name: "Scripted (no API calls)", available: false }];
 }
 function chosenModel() {
   const list = models();
   const pick = list.find((m) => m.id === prefs.model && m.available);
-  return pick ?? list.find((m) => m.available && m.id === "claude") ?? list.find((m) => m.available) ?? list[1];
+  return pick ?? list.find((m) => m.available && m.id === "opus") ?? list.find((m) => m.available) ?? list.at(-1);
 }
 const busy = () => runner.up && runner.job?.state === "running";
 const scenarioInfo = (id) => runner.scenarios.find((s) => s.id === id) ?? (activeScenario()?.id === id ? activeScenario() : null);
@@ -1188,7 +1188,7 @@ function form2Html(lock) {
   const model = chosenModel();
   const id = flow.scenario;
   const sandboxDown = runner.up && runner.status && !runner.status.sandbox;
-  const claude = models().find((m) => m.id === "claude");
+  const claude = models().find((m) => m.id !== "scripted");
   const why = sandboxDown ? "needs make sandbox" : "needs the API key";
   const hint = !runner.up ? ""
     : sandboxDown ? `<p class="note" style="margin-top:6px">The sandbox isn't running. Start it with <code>make sandbox</code>.</p>`
@@ -1196,7 +1196,7 @@ function form2Html(lock) {
   const ready = live(id);
   const can = runner.up && !lock && ready && model.available;
   const cost = !model.available ? ""
-    : model.id === "claude" ? `<span class="note cost">Calls ${esc(model.name)}: this run costs money.</span>`
+    : model.id !== "scripted" ? `<span class="note cost">Calls ${esc(model.name)}: this run costs money.</span>`
     : `<span class="note">Free: replays a hand-written solution, no API calls.</span>`;
   const warn = ready && incomplete(id) ? `<div class="box warn">The setup was stopped partway, so the fault may not show fully.</div>` : "";
   const err = flow.error?.step === 2 ? `<div class="box bad"><strong>Couldn't start</strong>${esc(flow.error.text)}</div>` : "";

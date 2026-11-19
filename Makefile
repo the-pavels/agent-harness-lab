@@ -183,7 +183,7 @@ MODEL   ?= fake:$(SCENARIO)
 EFFORT  ?= medium
 EVAL_FLAGS ?=
 eval: node_modules $(KUBECTL) sandbox-images
-	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=full|bare] [MODEL=fake:<script>|anthropic:claude-opus-5-5] [EFFORT=medium]"; exit 1; }
+	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=full|bare] [MODEL=fake:<script>|anthropic:claude-opus-5-5|anthropic:claude-haiku-5-5] [EFFORT=medium]"; exit 1; }
 	node evals/run.ts --scenario $(SCENARIO) --variant $(VARIANT) --model $(MODEL) --effort $(EFFORT) $(EVAL_FLAGS)
 
 # Every scenario, both harnesses, TRIALS runs each, then the results table in
@@ -193,7 +193,7 @@ eval: node_modules $(KUBECTL) sandbox-images
 # make report DIR="runs/suite-<time> ..." prints the table again, over one or more folders.
 TRIALS ?= 3
 suite: node_modules $(KUBECTL) sandbox-images
-	@[ -n "$(MODEL)" ] && [ "$(MODEL)" != "fake:" ] || { echo "usage: make suite MODEL=anthropic:claude-opus-5-5|fake [TRIALS=3] [EFFORT=medium]"; exit 1; }
+	@[ -n "$(MODEL)" ] && [ "$(MODEL)" != "fake:" ] || { echo "usage: make suite MODEL=anthropic:claude-opus-5-5|anthropic:claude-haiku-5-5|fake [TRIALS=3] [EFFORT=medium]"; exit 1; }
 	node evals/suite.ts --model $(MODEL) --trials $(TRIALS) --effort $(EFFORT)
 
 report: node_modules

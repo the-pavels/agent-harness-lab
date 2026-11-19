@@ -157,9 +157,11 @@ process.exit(g.pass ? 0 : 1);
 
 function estimateCost(model: string, s: RunResult["stats"]): number | null {
   // List prices in USD per million tokens, as of 2026-11 (input, 5-minute cache
-  // write, cache read, output). An estimate for the page, not a bill.
+  // write, cache read, output). An estimate for the page, not a bill. Haiku's
+  // are its rate for prompts up to 100K tokens; the harness's stay far below.
   const prices: Record<string, [number, number, number, number]> = {
     "anthropic:claude-opus-5-5": [4, 5, 0.2, 20],
+    "anthropic:claude-haiku-5-5": [0.1, 0.125, 0.01, 0.5],
   };
   const p = prices[model];
   if (!p) return null;

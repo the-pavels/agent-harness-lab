@@ -4,26 +4,28 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { breakArgv, CLAUDE_MODEL, FIELD_CAP, gatewayKeyState, investigateArgv, readEvents, readOutcome, runDir } from "../../runner/lib.ts";
+import { breakArgv, FIELD_CAP, gatewayKeyState, investigateArgv, readEvents, readOutcome, runDir } from "../../runner/lib.ts";
 
 const KNOWN = ["01-service-selector", "05-injection"];
 const DIR = "/Users/x/myharness/investigations/2026-11-18T19-00-00-3";
 
 test("an investigation request can only become one fixed make eval command", () => {
-  assert.deepEqual(investigateArgv({ scenario: "05-injection", variant: "full", model: "claude", resultsDir: DIR }, KNOWN), [
-    "make", "--no-print-directory", "eval", "SCENARIO=05-injection", "VARIANT=full", `MODEL=${CLAUDE_MODEL}`, `EVAL_FLAGS=--no-setup --results ${DIR}`,
+  assert.deepEqual(investigateArgv({ scenario: "05-injection", variant: "full", model: "opus", resultsDir: DIR }, KNOWN), [
+    "make", "--no-print-directory", "eval", "SCENARIO=05-injection", "VARIANT=full", "MODEL=anthropic:claude-opus-5-5", `EVAL_FLAGS=--no-setup --results ${DIR}`,
   ]);
+  assert.equal(investigateArgv({ scenario: "05-injection", variant: "bare", model: "haiku", resultsDir: DIR }, KNOWN)?.[5], "MODEL=anthropic:claude-haiku-5-5");
   assert.equal(investigateArgv({ scenario: "01-service-selector", variant: "bare", model: "scripted", resultsDir: DIR }, KNOWN)?.[5], "MODEL=fake:01-service-selector");
   const bad: [string, unknown, unknown, string][] = [
-    ["99-unknown", "full", "claude", DIR],
-    ["01-service-selector; rm -rf ~", "full", "claude", DIR],
-    ["01-service-selector", "C", "claude", DIR],
-    ["01-service-selector", "full ", "claude", DIR],
+    ["99-unknown", "full", "opus", DIR],
+    ["01-service-selector; rm -rf ~", "full", "opus", DIR],
+    ["01-service-selector", "C", "opus", DIR],
+    ["01-service-selector", "full ", "opus", DIR],
     ["01-service-selector", "full", "anthropic:claude-opus-5-5", DIR],
+    ["01-service-selector", "full", "claude", DIR],
     ["01-service-selector", "full", "fake:whatever", DIR],
-    ["01-service-selector", "full", "claude", "/tmp/a b"],
-    ["01-service-selector", "full", "claude", "relative/dir"],
-    ["01-service-selector", "full", "claude", "/tmp/$(id)"],
+    ["01-service-selector", "full", "opus", "/tmp/a b"],
+    ["01-service-selector", "full", "opus", "relative/dir"],
+    ["01-service-selector", "full", "opus", "/tmp/$(id)"],
   ];
   for (const [scenario, variant, model, resultsDir] of bad) {
     assert.equal(investigateArgv({ scenario, variant, model, resultsDir }, KNOWN), null, JSON.stringify([scenario, variant, model, resultsDir]));
