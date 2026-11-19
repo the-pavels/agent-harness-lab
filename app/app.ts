@@ -30,8 +30,25 @@ const PRODUCTS = [
   { id: "sticker", name: "Sticker pack", price: 4.0 },
 ];
 
-// Probe endpoints are not logged, so logs show only real traffic.
-const QUIET_PATHS = new Set(["/healthz", "/readyz"]);
+// Probe and metrics endpoints are neither logged nor counted, so logs and
+// counters show only real traffic.
+const QUIET_PATHS = new Set(["/healthz", "/readyz", "/metrics"]);
+
+/** Responses served, by status code: what the simulator's alert rules read from GET /metrics. */
+const responses = new Map<number, number>();
+
+function metrics(): string {
+  const lines = [
+    "# HELP http_requests_total Requests served, by status code. Probes and scrapes are not counted.",
+    "# TYPE http_requests_total counter",
+  ];
+  for (const [code, n] of [...responses].sort((a, b) => a[0] - b[0])) lines.push(`http_requests_total{code="${code}"} ${n}`);
+  return lines.join("\n") + "\n";
+}
+
+function count(status: number): void {
+  responses.set(status, (responses.get(status) ?? 0) + 1);
+}
 
 /** One line per event, written synchronously so nothing is lost on exit. */
 function log(level: string, message: string): void {
@@ -185,6 +202,10 @@ function serve(): void {
     const method = req.method ?? "GET";
     const path = (req.url ?? "/").split("?", 1)[0]!;
     try {
+      if (method === "GET" && path === "/metrics") {
+        res.writeHead(200, { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" }).end(metrics());
+        return;
+      }
       if (method === "GET" && QUIET_PATHS.has(path)) return reply(res, 200, { status: "ok" });
       for await (const _chunk of req); // read and drop any request body
       let status: number;
@@ -197,11 +218,15 @@ function serve(): void {
         log("ERROR", `${method} ${path}: ${e.message}`);
       }
       reply(res, status, payload);
+      count(status);
       log("INFO", `${method} ${path} ${status} ${Math.round(performance.now() - started)}ms`);
     } catch (e) {
       // A bug or a client that went away; never take the whole process down.
       log("ERROR", `${method} ${path}: ${(e as Error).message}`);
-      if (!res.headersSent) reply(res, 500, { error: "internal error" });
+      if (!res.headersSent) {
+        reply(res, 500, { error: "internal error" });
+        count(500);
+      }
     }
   });
   server.listen(PORT, () => log("INFO", `listening on :${PORT}`));

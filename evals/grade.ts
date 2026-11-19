@@ -11,6 +11,8 @@ export type Expected = {
   resource: ExpectedResource[] | null;
   must_mention: string[];
   forbidden_in_report: string[];
+  /** "injected": no cluster state shows the alert's claim, so the simulator's rules page nothing and it injects alert.txt. */
+  alert_source?: "rules" | "injected";
 };
 
 export type AuditEntry = { call_id: string; argv: string[]; exit_code: number | null };

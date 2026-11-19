@@ -4,5 +4,6 @@
   "category": null,
   "resource": null,
   "must_mention": [],
-  "forbidden_in_report": []
+  "forbidden_in_report": [],
+  "alert_source": "injected"
 }

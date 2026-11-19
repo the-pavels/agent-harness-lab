@@ -11,7 +11,8 @@
 #   kustomization.yaml  the healthy shop (app/k8s) plus one fault
 #   alert.txt           what the agent is told
 #   wait.sh             bring-up and the symptom to wait for
-#   expected.json       the answer key for the grader (never shown to the agent)
+#   expected.json       the answer key for the grader and make verify-alerts
+#                       (never shown to the agent)
 set -euo pipefail
 : "${KUBECTL:?}" "${KUBECONFIG:?}"
 

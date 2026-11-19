@@ -10,6 +10,7 @@
 #   make sandbox    the harness's container network and egress proxy
 #   make runner     lets the page set up scenarios and start investigations
 #   make check      type-check the harness and run its tests (no cluster needed)
+#   make alerts     print the shop's alerts as they fire and resolve
 #   make eval SCENARIO=01-bad-image MODEL=fake:01-bad-image
 
 K3S_VERSION := v1.36.4
@@ -48,7 +49,7 @@ export KUBECTL
 export INVESTIGATOR_KUBECONFIG
 export SANDBOX_KUBECONFIG SANDBOX_NET HARNESS_IMAGE
 
-.PHONY: demo cluster cluster-delete reset-shop break runner investigator-kubeconfig verify-cluster images app viz check eval sandbox sandbox-images sandbox-delete verify-sandbox verify-model-path
+.PHONY: demo cluster cluster-delete reset-shop break alerts verify-alerts runner investigator-kubeconfig verify-cluster images app viz check eval sandbox sandbox-images sandbox-delete verify-sandbox verify-model-path
 
 demo: cluster app viz
 
@@ -103,6 +104,18 @@ break: images
 	  --from-literal=title="$$(jq -r .title scenarios/$(SCENARIO)/expected.json)" \
 	  --from-file=alert=scenarios/$(SCENARIO)/alert.txt | $(KUBECTL) apply -f - >/dev/null
 	scenarios/$(SCENARIO)/wait.sh
+
+# The simulator's alert rules (alerts/rules.ts) evaluated against the shop:
+# symptoms only, with timings compressed to seconds. Prints each alert as a
+# JSON line when it fires and when it resolves. Ctrl-C to stop.
+alerts: node_modules $(KUBECTL)
+	node alerts/watch.ts
+
+# Every scenario's first alert must match its alert.txt exactly; 09 and 10,
+# whose alerts are injected, must page nothing. Replaces what runs in the
+# cluster and takes about 3 minutes per scenario. SCENARIO=<name> for one.
+verify-alerts: node_modules $(KUBECTL)
+	node alerts/verify.ts $(if $(SCENARIO),--scenario $(SCENARIO))
 
 # Short-lived token; regenerate before every eval run so an expired token
 # never shows up as agent failures.
