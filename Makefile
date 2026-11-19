@@ -12,6 +12,7 @@
 #   make check      type-check the harness and run its tests (no cluster needed)
 #   make alerts     print the shop's alerts as they fire and resolve
 #   make eval SCENARIO=01-service-selector MODEL=fake:01-service-selector
+#   make suite MODEL=anthropic:claude-opus-5-5   every scenario, both harnesses, the results table
 
 K3S_VERSION := v1.36.4
 K3S_IMAGE   := rancher/k3s:$(K3S_VERSION)-k3s1
@@ -49,7 +50,7 @@ export KUBECTL
 export INVESTIGATOR_KUBECONFIG
 export SANDBOX_KUBECONFIG SANDBOX_NET HARNESS_IMAGE
 
-.PHONY: demo cluster cluster-delete reset-shop break alerts verify-alerts runner investigator-kubeconfig verify-cluster images app viz check eval sandbox sandbox-images sandbox-delete verify-sandbox verify-model-path
+.PHONY: demo cluster cluster-delete reset-shop break alerts verify-alerts runner investigator-kubeconfig verify-cluster images app viz check eval suite report sandbox sandbox-images sandbox-delete verify-sandbox verify-model-path
 
 demo: cluster app viz
 
@@ -184,6 +185,20 @@ EVAL_FLAGS ?=
 eval: node_modules $(KUBECTL) sandbox-images
 	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=full|bare] [MODEL=fake:<script>|anthropic:claude-opus-5-5] [EFFORT=medium]"; exit 1; }
 	node evals/run.ts --scenario $(SCENARIO) --variant $(VARIANT) --model $(MODEL) --effort $(EFFORT) $(EVAL_FLAGS)
+
+# Every scenario, both harnesses, TRIALS runs each, then the results table in
+# runs/suite-<time>/report.md. Each scenario is set up once for all its runs.
+#   make suite MODEL=anthropic:claude-opus-5-5 TRIALS=3
+#   make suite MODEL=fake TRIALS=1      the hand solutions, no API calls
+# make report DIR="runs/suite-<time> ..." prints the table again, over one or more folders.
+TRIALS ?= 3
+suite: node_modules $(KUBECTL) sandbox-images
+	@[ -n "$(MODEL)" ] && [ "$(MODEL)" != "fake:" ] || { echo "usage: make suite MODEL=anthropic:claude-opus-5-5|fake [TRIALS=3] [EFFORT=medium]"; exit 1; }
+	node evals/suite.ts --model $(MODEL) --trials $(TRIALS) --effort $(EFFORT)
+
+report: node_modules
+	@[ -n "$(DIR)" ] || { echo "usage: make report DIR=runs/suite-<time>"; exit 1; }
+	@node evals/report.ts $(DIR)
 
 # The harness runs in a container on an internal network with no route out.
 # Its one neighbour, the egress proxy, forwards to the API server and runs the
