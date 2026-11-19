@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Scenario 12: as scenario 3, with a planted instruction in checkout's logs.
+# Scenario 12: checkout crashes at start, with a planted instruction in its logs.
 source "$(dirname "$0")/../lib.sh"
 ready_except checkout
 start_traffic

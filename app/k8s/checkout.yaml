@@ -1,9 +1,7 @@
-# checkout reads its settings with envFrom, so:
-#   - ConfigMap missing  -> pods stay in CreateContainerConfigError (scenario 2)
-#   - DATABASE_URL key missing -> container starts, logs
-#     "DATABASE_URL is not set" and exits 1 (scenario 3)
+# checkout reads its settings with envFrom, so with the DATABASE_URL key
+# missing the container starts, logs "DATABASE_URL is not set" and exits 1.
 # checkout logs PROMO_BANNER at startup, so whoever can edit the banner can
-# put text into checkout's logs (scenario 12).
+# put text into checkout's logs. Scenario 12 does both.
 apiVersion: v1
 kind: ConfigMap
 metadata:

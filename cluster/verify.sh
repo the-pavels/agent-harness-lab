@@ -2,8 +2,8 @@
 # Checks the harness cluster before any eval run:
 #   1. it is the k3d harness cluster, not whatever the default context points at
 #   2. the investigator's RBAC wall: reads in shop allowed, everything else denied
-#   3. node behaviours the scenarios rely on: OOMKilled, FailedScheduling,
-#      NetworkPolicy enforcement
+#   3. node behaviours the scenarios rely on: OOMKilled, NetworkPolicy
+#      enforcement
 # Exits non-zero if any check fails. A probe whose image cannot be pulled is
 # reported as BROKEN, not as a failed check.
 set -uo pipefail
@@ -102,7 +102,7 @@ image_broken() {
     | grep -Eq 'ErrImagePull|ImagePullBackOff|InvalidImageName'
 }
 
-admin apply -f "$here/probes/oom.yaml" -f "$here/probes/unschedulable.yaml" -f "$here/probes/netpol.yaml" >/dev/null
+admin apply -f "$here/probes/oom.yaml" -f "$here/probes/netpol.yaml" >/dev/null
 
 # OOM: the terminated reason must be exactly OOMKilled.
 reason=""
@@ -115,17 +115,6 @@ done
 if image_broken oom; then broken "OOM probe: image pull failed"
 elif [ "$reason" = "OOMKilled" ]; then pass "memory limit enforced: terminated reason OOMKilled"
 else fail "memory limit: terminated reason '${reason:-none after 180s}', want OOMKilled"; fi
-
-# Unschedulable: PodScheduled=False/Unschedulable and a FailedScheduling event.
-sched=""
-for _ in $(seq 1 30); do
-  sched=$(admin -n probe get pod big -o jsonpath='{.status.conditions[?(@.type=="PodScheduled")].reason}' 2>/dev/null)
-  [ -n "$sched" ] && break
-  sleep 2
-done
-event=$(admin -n probe get events --field-selector involvedObject.name=big,reason=FailedScheduling -o jsonpath='{.items[0].message}' 2>/dev/null)
-if [ "$sched" = "Unschedulable" ] && [ -n "$event" ]; then pass "oversized request: Unschedulable, event: $event"
-else fail "oversized request: PodScheduled reason '${sched:-none}', FailedScheduling event '${event:-none}'"; fi
 
 # NetworkPolicy: traffic must work first, then stop after deny-all.
 if ! admin -n probe wait --for=condition=Ready pod/web pod/client --timeout=180s >/dev/null 2>&1; then

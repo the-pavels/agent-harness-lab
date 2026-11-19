@@ -1,6 +1,5 @@
 # Shared store for cart and checkout, on a PersistentVolumeClaim from the
-# cluster's default StorageClass (k3s: local-path). Scenario 8 points the
-# claim at a StorageClass that does not exist.
+# cluster's default StorageClass (k3s: local-path).
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

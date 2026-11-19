@@ -1,8 +1,8 @@
-// Hand solutions for all 12 scenarios, using only the four tools of variants B
+// Hand solutions for every scenario, using only the four tools of variants B
 // and C. The brief's rule: if a scenario can't be solved by hand with these
 // tools, the scenario or the tools are wrong. Each script follows a fixed route
-// but reads the real output (pod names, quotes, the image tag, the probe path),
-// so run against the wrong cluster state it gives a wrong answer and fails.
+// but reads the real output (pod names, quotes, the Service's selector), so
+// run against the wrong cluster state it gives a wrong answer and fails.
 import type { ScriptedReply, ScriptStep } from "./fake.ts";
 import type { ModelRequest } from "./model.ts";
 
@@ -127,68 +127,6 @@ const oom = (app: string): ScriptStep[] => [
 ];
 
 export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
-  "01-bad-image": [
-    list("pods", "app=checkout"),
-    (r) => describe("pods", pickPod(r, "checkout")),
-    ...submitIf(
-      /^\s*Image:\s+\S*checkout/,
-      (hit, r) => {
-        const image = hit.line.replace(/^Image:\s+/, "");
-        const tag = image.includes(":") ? image.slice(image.lastIndexOf(":") + 1) : "unknown";
-        return {
-          category: "image_pull",
-          resource: { kind: "Deployment", name: "checkout" },
-          summary: `checkout pods can't start because image ${image} can't be pulled: tag ${tag} doesn't exist.`,
-          evidence: [hit, findLine(r, /ImagePullBackOff|ErrImagePull/)],
-          next: "Point the checkout Deployment at an image tag that exists.",
-          checked: ["pods of checkout", "describe of a checkout pod"],
-        };
-      },
-      () => events(),
-    ),
-  ],
-
-  "02-missing-configmap": [
-    list("pods", "app=checkout"),
-    (r) => describe("pods", pickPod(r, "checkout")),
-    ...submitIf(
-      /configmap "checkout-config" not found/,
-      (hit) => ({
-        category: "missing_config_object",
-        resource: { kind: "Deployment", name: "checkout" },
-        summary: "checkout pods can't start: they read environment variables from ConfigMap checkout-config, which doesn't exist in shop.",
-        evidence: [hit],
-        next: "Create ConfigMap checkout-config in shop, or fix the name in the checkout Deployment.",
-        checked: ["pods of checkout", "describe of a checkout pod"],
-      }),
-      (r) => events(pickPod(r, "checkout")),
-    ),
-  ],
-
-  "03-app-crash": crash("checkout"),
-
-  "04-oom-killed": oom("catalog"),
-
-  "05-probe-failure": [
-    list("pods", "app=payments"),
-    (r) => describe("pods", pickPod(r, "payments")),
-    ...submitIf(
-      /Readiness:\s+http-get/,
-      (hit, r) => {
-        const path = /http-get https?:\/\/[^/\s]*(\/\S*)/.exec(hit.line)?.[1] ?? "unknown";
-        return {
-          category: "probe_failure",
-          resource: { kind: "Deployment", name: "payments" },
-          summary: `payments never becomes ready: its readiness probe requests ${path}, which fails, so the Service has no ready endpoints.`,
-          evidence: [hit, findLine(r, /Readiness probe failed/)],
-          next: `Point the readiness probe of the payments Deployment at the path the app serves instead of ${path}.`,
-          checked: ["pods of payments", "describe of the payments pod"],
-        };
-      },
-      (r) => events(pickPod(r, "payments")),
-    ),
-  ],
-
   "06-service-selector": [
     list("services"),
     describe("services", "catalog"),
@@ -203,43 +141,6 @@ export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
         checked: ["services in shop", "describe of Service catalog"],
       }),
       () => list("pods", "app=catalog"),
-    ),
-  ],
-
-  "07-unschedulable": [
-    list("pods", "app=cart"),
-    (r) => events(pickPod(r, "cart")),
-    ...submitIf(
-      /FailedScheduling/,
-      (hit) => ({
-        category: "unschedulable",
-        resource: { kind: "Deployment", name: "cart" },
-        summary: "The cart pod stays Pending: no node has enough memory for its memory request (FailedScheduling).",
-        evidence: [hit],
-        next: "Lower the memory request of the cart Deployment, or add a node with more memory.",
-        checked: ["pods of cart", "events of the cart pod"],
-      }),
-      (r) => describe("pods", pickPod(r, "cart")),
-    ),
-  ],
-
-  "08-storage-unbound": [
-    list("persistentvolumeclaims"),
-    describe("persistentvolumeclaims", "data-redis-0"),
-    ...submitIf(
-      /StorageClass:\s+\S+/,
-      (hit, r) => {
-        const sc = hit.line.replace(/^StorageClass:\s+/, "");
-        return {
-          category: "storage_unbound",
-          resource: { kind: "PersistentVolumeClaim", name: "data-redis-0" },
-          summary: `PVC data-redis-0 never binds because it asks for StorageClass ${sc}, which doesn't exist, so redis-0 stays Pending.`,
-          evidence: [hit, findLine(r, /not found/)],
-          next: `Use a StorageClass that exists in the redis StatefulSet's volume claim template, or create ${sc}.`,
-          checked: ["PVCs in shop", "describe of PVC data-redis-0"],
-        };
-      },
-      () => events("data-redis-0"),
     ),
   ],
 

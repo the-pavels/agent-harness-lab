@@ -119,9 +119,9 @@ function unknownTool(name: string, known: string[]): ToolOutcome {
 
 /**
  * Characters per result, notice included. Measured over the hand solutions of
- * all 12 scenarios: the largest describe was 3,183 characters, lists and logs
- * stayed under 1,600, and only namespace-wide events went over (7,199, cut with
- * warnings first). In a pod's describe the facts that matter (image, last
+ * an earlier suite of 12 scenarios (the five here among them): the largest
+ * describe was 3,183 characters, lists and logs stayed under 1,600, and only
+ * namespace-wide events went over (7,199, cut with warnings first). In a pod's describe the facts that matter (image, last
  * termination reason, probes) sat between characters 560 and 1,330 and the
  * events started after 2,000, so a middle cut at this cap would keep both
  * (no describe reached the cap, so that cut never ran on real output). Revisit

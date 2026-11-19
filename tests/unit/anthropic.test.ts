@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { after, test } from "node:test";
 import { AnthropicModel, buildParams, readReply, toMessages } from "../../harness/anthropic.ts";
 import { DEFAULT_LIMITS } from "../../harness/budget.ts";
-import { FAKE_SCRIPTS } from "../../harness/fake.ts";
+import { lastToolResult, type ScriptStep } from "../../harness/fake.ts";
 import type { Kubectl } from "../../harness/kubectl.ts";
 import { investigate } from "../../harness/loop.ts";
 import { ModelApiError, type Message, type ModelRequest } from "../../harness/model.ts";
@@ -26,7 +26,35 @@ async function listen(server: Server): Promise<string> {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-async function direct(steps = FAKE_SCRIPTS.passthrough["01-bad-image"]!): Promise<{ mock: Mock; model: AnthropicModel }> {
+// A three-turn kubectl investigation of a bad image tag, against the stub
+// kubectl below: enough turns to check that thinking and the prefix are replayed.
+const SCRIPT: ScriptStep[] = [
+  { text: "Looking at the pods first.", calls: [{ name: "kubectl", input: { command: "get pods -n shop" } }] },
+  { text: "Describing the checkout pods.", calls: [{ name: "kubectl", input: { command: "describe pods -n shop -l app=checkout" } }] },
+  (request) => {
+    const last = lastToolResult(request);
+    const imageLine = last?.content.split("\n").find((l) => /^\s*Image:\s+\S*checkout/.test(l));
+    const image = imageLine?.trim().replace(/^Image:\s+/, "") ?? "unknown";
+    return {
+      calls: [
+        {
+          name: "submit_diagnosis",
+          input: {
+            status: "diagnosed",
+            category: "image_pull",
+            resource: { kind: "Deployment", namespace: "shop", name: "checkout" },
+            summary: `checkout pods cannot start because image ${image} cannot be pulled.`,
+            evidence: imageLine && last ? [{ call_id: last.callId, quote: imageLine.trim() }] : [],
+            suggested_next_step: "Point the checkout Deployment at an image tag that exists.",
+            checked: ["pods in shop", "describe of the checkout pods"],
+          },
+        },
+      ],
+    };
+  },
+];
+
+async function direct(steps = SCRIPT): Promise<{ mock: Mock; model: AnthropicModel }> {
   const mock = mockAnthropic({ steps, expectKey: PLACEHOLDER });
   const url = await listen(mock.server);
   return { mock, model: new AnthropicModel({ model: "claude-opus-5-5", baseURL: url, effort: "medium" }) };
@@ -41,7 +69,7 @@ const kubectl: Kubectl = {
 };
 
 test("a whole investigation runs through the gateway: key added, thinking replayed unchanged, prefix kept", async () => {
-  const mock = mockAnthropic({ steps: FAKE_SCRIPTS.passthrough["01-bad-image"]!, expectKey: "sk-ant-test-key" });
+  const mock = mockAnthropic({ steps: SCRIPT, expectKey: "sk-ant-test-key" });
   const upstream = await listen(mock.server);
   const gateway = await listen(
     modelGateway({ apiKey: "sk-ant-test-key", upstream, models: new Set(["claude-opus-5-5"]), betas: new Set(["thinking-binding-controls-2026-08-01"]), maxTokensPerRequest: 32000, tokenCeiling: 1e9, log: () => {} }),

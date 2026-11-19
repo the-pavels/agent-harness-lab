@@ -1,1 +1,0 @@
-checkout in namespace shop has 0/3 ready pods

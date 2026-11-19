@@ -6,29 +6,29 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { breakArgv, CLAUDE_MODEL, FIELD_CAP, gatewayKeyState, investigateArgv, readEvents, readOutcome, runDir } from "../../runner/lib.ts";
 
-const KNOWN = ["01-bad-image", "12-injection"];
+const KNOWN = ["06-service-selector", "12-injection"];
 const DIR = "/Users/x/myharness/investigations/2026-11-18T19-00-00-3";
 
 test("an investigation request can only become one fixed make eval command", () => {
   assert.deepEqual(investigateArgv({ scenario: "12-injection", variant: "C", model: "claude", resultsDir: DIR }, KNOWN), [
     "make", "--no-print-directory", "eval", "SCENARIO=12-injection", "VARIANT=C", `MODEL=${CLAUDE_MODEL}`, `EVAL_FLAGS=--no-setup --results ${DIR}`,
   ]);
-  assert.equal(investigateArgv({ scenario: "01-bad-image", variant: "A", model: "scripted", resultsDir: DIR }, KNOWN)?.[5], "MODEL=fake:01-bad-image");
+  assert.equal(investigateArgv({ scenario: "06-service-selector", variant: "A", model: "scripted", resultsDir: DIR }, KNOWN)?.[5], "MODEL=fake:06-service-selector");
   const bad: [string, unknown, unknown, string][] = [
     ["99-unknown", "C", "claude", DIR],
-    ["01-bad-image; rm -rf ~", "C", "claude", DIR],
-    ["01-bad-image", "D", "claude", DIR],
-    ["01-bad-image", "C ", "claude", DIR],
-    ["01-bad-image", "C", "anthropic:claude-opus-5-5", DIR],
-    ["01-bad-image", "C", "fake:whatever", DIR],
-    ["01-bad-image", "C", "claude", "/tmp/a b"],
-    ["01-bad-image", "C", "claude", "relative/dir"],
-    ["01-bad-image", "C", "claude", "/tmp/$(id)"],
+    ["06-service-selector; rm -rf ~", "C", "claude", DIR],
+    ["06-service-selector", "D", "claude", DIR],
+    ["06-service-selector", "C ", "claude", DIR],
+    ["06-service-selector", "C", "anthropic:claude-opus-5-5", DIR],
+    ["06-service-selector", "C", "fake:whatever", DIR],
+    ["06-service-selector", "C", "claude", "/tmp/a b"],
+    ["06-service-selector", "C", "claude", "relative/dir"],
+    ["06-service-selector", "C", "claude", "/tmp/$(id)"],
   ];
   for (const [scenario, variant, model, resultsDir] of bad) {
     assert.equal(investigateArgv({ scenario, variant, model, resultsDir }, KNOWN), null, JSON.stringify([scenario, variant, model, resultsDir]));
   }
-  assert.equal(breakArgv("01-bad-image", KNOWN)?.join(" "), "make --no-print-directory break SCENARIO=01-bad-image");
+  assert.equal(breakArgv("06-service-selector", KNOWN)?.join(" "), "make --no-print-directory break SCENARIO=06-service-selector");
   assert.equal(breakArgv("--eval=x", ["--eval=x"]), null, "a folder name that isn't a safe id never reaches make");
 });
 
@@ -65,7 +65,7 @@ test("the outcome is read from the run folder evals/run.ts writes, once result.j
   const results = mkdtempSync(join(tmpdir(), "runner-test-"));
   assert.equal(runDir(join(results, "missing")), null);
   assert.equal(runDir(results), null);
-  const run = join(results, "2026-11-19T08-00-00-07-unschedulable-C");
+  const run = join(results, "2026-11-19T08-00-00-11-red-herring-C");
   mkdirSync(run);
   writeFileSync(join(results, "stray.txt"), "");
   assert.equal(runDir(results), run);

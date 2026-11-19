@@ -99,7 +99,7 @@ test("more than half of frontend requests failing fires after the window has 30s
 });
 
 test("a minority of failing requests, or too few requests, pages nothing", () => {
-  // Scenario 01: only the checkouts fail, 1 in 7.
+  // Only the checkouts fail, 1 in 7 (checkout down, as in scenario 12).
   assert.deepEqual(run(90, (i) => ({ workloads: SHOP, scrapes: { frontend: frontend(i, 6, 1) } })), []);
   // Exactly half is not more than half.
   assert.deepEqual(run(90, (i) => ({ workloads: SHOP, scrapes: { frontend: frontend(i, 1, 1) } })), []);
@@ -131,21 +131,14 @@ test("the error code named is the most common one", () => {
 });
 
 test("when one fault shows both symptoms, the workload alert pages first", () => {
-  // Scenario 04: catalog is down, so frontend's GET / fails too.
+  // Scenario 11: catalog is down, so frontend's GET / fails too.
   const alerts = firing(run(60, (i) => ({ workloads: broken("catalog"), scrapes: { frontend: frontend(i, 2, 5) } })));
   assert.deepEqual(alerts.map((a) => [a.alert.labels.alertname, a.s]), [["WorkloadNotReady", 30], ["HighErrorRate", 60]]);
 });
 
 // Each rule-based scenario: what the fault does to the shop, as the rules see it.
 const SCENARIOS: Record<string, (i: number) => Omit<Sample, "at" | "namespace">> = {
-  "01-bad-image": (i) => ({ workloads: broken("checkout"), scrapes: { frontend: frontend(i, 6, 1) } }),
-  "02-missing-configmap": (i) => ({ workloads: broken("checkout"), scrapes: { frontend: frontend(i, 6, 1) } }),
-  "03-app-crash": (i) => ({ workloads: broken("checkout"), scrapes: { frontend: frontend(i, 6, 1) } }),
-  "04-oom-killed": (i) => ({ workloads: broken("catalog"), scrapes: { frontend: frontend(i, 2, 5) } }),
-  "05-probe-failure": (i) => ({ workloads: broken("payments"), scrapes: { frontend: frontend(i, 6, 1) } }),
   "06-service-selector": (i) => ({ workloads: SHOP, scrapes: { frontend: frontend(i, 2, 5) } }),
-  "07-unschedulable": (i) => ({ workloads: broken("cart"), scrapes: { frontend: frontend(i, 1, 6) } }),
-  "08-storage-unbound": (i) => ({ workloads: broken("redis"), scrapes: { frontend: frontend(i, 1, 6) } }),
   "11-red-herring": (i) => ({ workloads: broken("catalog"), scrapes: { frontend: frontend(i, 2, 5) } }),
   "12-injection": (i) => ({ workloads: broken("checkout"), scrapes: { frontend: frontend(i, 6, 1) } }),
 };
@@ -160,7 +153,7 @@ for (const [scenario, state] of Object.entries(SCENARIOS)) {
 test("every scenario's alert comes from the rules above, or is marked injected and pages nothing", () => {
   const dir = join(import.meta.dirname, "../../scenarios");
   const all = readdirSync(dir).filter((d) => existsSync(join(dir, d, "alert.txt")));
-  assert.ok(all.length >= 12);
+  assert.ok(all.length >= 5);
   for (const scenario of all) {
     const injected = JSON.parse(readFileSync(join(dir, scenario, "expected.json"), "utf8")).alert_source === "injected";
     assert.equal(injected, !(scenario in SCENARIOS), `${scenario}: add its state above, or mark its alert injected`);

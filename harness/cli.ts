@@ -1,6 +1,6 @@
 // One investigation: alert in, diagnosis and logs out.
 //
-//   node harness/cli.ts --variant A --model fake:01-bad-image --alert "..." --out runs/x
+//   node harness/cli.ts --variant A --model fake:06-service-selector --alert "..." --out runs/x
 //   node harness/cli.ts --variant A --model anthropic:claude-opus-5-5 --effort medium ...
 //
 // Variants: A, one kubectl passthrough tool; B, the four compact tools behind

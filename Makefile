@@ -11,7 +11,7 @@
 #   make runner     lets the page set up scenarios and start investigations
 #   make check      type-check the harness and run its tests (no cluster needed)
 #   make alerts     print the shop's alerts as they fire and resolve
-#   make eval SCENARIO=01-bad-image MODEL=fake:01-bad-image
+#   make eval SCENARIO=06-service-selector MODEL=fake:06-service-selector
 
 K3S_VERSION := v1.36.4
 K3S_IMAGE   := rancher/k3s:$(K3S_VERSION)-k3s1
@@ -90,7 +90,7 @@ reset-shop:
 
 # One fault scenario, from an empty namespace: apply the broken shop, bring
 # the rest up, start traffic, wait until the fault is visible.
-#   make break SCENARIO=02-missing-configmap
+#   make break SCENARIO=11-red-herring
 # The scenario's name and alert go to a ConfigMap in the viz namespace for the
 # topology page. Never into shop: the investigator can read that namespace.
 SCENARIO ?=

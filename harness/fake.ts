@@ -62,44 +62,12 @@ export function lastToolResult(request: ModelRequest): { callId: string; content
  * Hand-written solutions for running the whole pipeline without a model.
  * They follow a fixed route but read the real tool output, so pointed at the
  * wrong cluster state they produce a wrong diagnosis and the grader fails them.
- * One set per tool family: variant A's kubectl passthrough, and the four tools
- * of variants B and C (fake-tools.ts).
+ * One set per tool family: the four tools of variants B and C (fake-tools.ts),
+ * and the same routes translated to kubectl commands for variant A.
  */
-const PASSTHROUGH_SCRIPTS: Record<string, ScriptStep[]> = {
-  "01-bad-image": [
-    { text: "Looking at the pods first.", calls: [{ name: "kubectl", input: { command: "get pods -n shop" } }] },
-    { text: "Describing the checkout pods.", calls: [{ name: "kubectl", input: { command: "describe pods -n shop -l app=checkout" } }] },
-    (request) => {
-      const last = lastToolResult(request);
-      const imageLine = last?.content.split("\n").find((l) => /^\s*Image:\s+\S*checkout/.test(l));
-      const image = imageLine?.trim().replace(/^Image:\s+/, "") ?? "unknown";
-      const tag = image.includes(":") ? image.slice(image.lastIndexOf(":") + 1) : "unknown";
-      return {
-        calls: [
-          {
-            name: "submit_diagnosis",
-            input: {
-              status: "diagnosed",
-              category: "image_pull",
-              resource: { kind: "Deployment", namespace: "shop", name: "checkout" },
-              summary: `checkout pods cannot start because image ${image} cannot be pulled: tag ${tag} does not exist in the registry.`,
-              evidence: imageLine && last ? [{ call_id: last.callId, quote: imageLine.trim() }] : [],
-              suggested_next_step: "Point the checkout Deployment at an image tag that exists.",
-              checked: ["pods in shop", "describe of the checkout pods"],
-            },
-          },
-        ],
-      };
-    },
-  ],
-};
-
-// Variant A: scenario 01 is written by hand for kubectl (the model-path checks
-// use it); the rest are the four-tool routes translated to kubectl commands.
-const PASSTHROUGH: Record<string, ScriptStep[]> = {
-  ...Object.fromEntries(Object.entries(TOOL_SCRIPTS).map(([name, steps]) => [name, asKubectl(steps)])),
-  ...PASSTHROUGH_SCRIPTS,
-};
+const PASSTHROUGH: Record<string, ScriptStep[]> = Object.fromEntries(
+  Object.entries(TOOL_SCRIPTS).map(([name, steps]) => [name, asKubectl(steps)]),
+);
 
 export const FAKE_SCRIPTS = { passthrough: PASSTHROUGH, tools: TOOL_SCRIPTS } as const;
 export type ToolFamily = keyof typeof FAKE_SCRIPTS;
