@@ -134,7 +134,7 @@
     background: linear-gradient(90deg, var(--bad-soft), transparent 70%), var(--page);
     border-bottom: 1px solid color-mix(in srgb, var(--bad) 25%, var(--border));
   }
-  .incident[hidden] { display: none; }
+  [hidden] { display: none !important; }
   .incident.resolved { background: linear-gradient(90deg, var(--agent-soft), transparent 70%), var(--page); border-bottom-color: var(--border); }
   .siren { position: relative; width: 10px; height: 10px; flex: none; }
   .siren::before, .siren::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--bad); }
@@ -284,7 +284,6 @@
   .step.done .step-sum { color: var(--text); }
   .step-act { flex: none; color: var(--accent); font-size: 12px; font-weight: 500; }
   .step-body { padding: 0 0 18px 40px; }
-  .step-body[hidden] { display: none; }
   .field-label { display: block; margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
   * + .field-label { margin-top: 16px; }
   .note { color: var(--muted); font-size: 12px; }
@@ -306,7 +305,6 @@
     box-shadow: 0 12px 32px rgb(16 16 20 / 0.14), 0 2px 6px rgb(16 16 20 / 0.06);
     animation: appear 0.2s ease-out;
   }
-  .popover[hidden] { display: none; }
   .popover .footnote { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
   .events-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; }
   .events-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -360,6 +358,13 @@
   .sc:focus-visible, .variant:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .sc:disabled { cursor: default; color: var(--muted); }
   .sc[aria-pressed="true"], .variant[aria-checked="true"] { border-color: var(--agent); background: var(--agent-soft); }
+  .sc[aria-pressed="true"]:has(+ .sc-run) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .sc[aria-pressed="true"] .a { white-space: normal; }
+  .sc-run {
+    display: grid; justify-items: start; gap: 8px; margin-top: -7px; padding: 12px;
+    border: 1px solid var(--agent); border-top: 0; border-radius: 0 0 9px 9px; background: var(--surface);
+  }
+  .sc-run .box { justify-self: stretch; }
   .sc .n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
   .sc .t, .variant .t { font-weight: 600; }
   .sc .tag { color: var(--bad); font-size: 11px; font-weight: 600; white-space: nowrap; }
@@ -381,12 +386,12 @@
   .step-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 12px; }
   .step-foot:empty { display: none; }
 
-  /* Step 3: setting up */
-  .phases { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+  /* Step 1: running a scenario */
+  .phases { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 7px; }
   .phases li { display: flex; align-items: center; gap: 8px; color: var(--muted); }
   .phases li.now { color: var(--text); font-weight: 500; }
-  .phases .ph-icon { width: 14px; height: 14px; flex: none; display: grid; place-items: center; color: var(--ok); }
-  .phases .ph-icon.t-bad { color: var(--bad); }
+  .ph-icon { width: 14px; height: 14px; flex: none; display: grid; place-items: center; color: var(--ok); }
+  .ph-icon.t-bad { color: var(--bad); }
   .phases .secs { margin-left: auto; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 
   /* Investigation */
@@ -525,18 +530,15 @@
       </section>
       <section class="step" id="step-2">
         <div id="head-2"></div>
-        <div class="step-body" id="body-2"></div>
-      </section>
-      <section class="step" id="step-3">
-        <div id="head-3"></div>
-        <div class="step-body" id="body-3">
+        <div class="step-body" id="body-2">
+          <div id="form-2"></div>
           <div id="run-status"></div>
           <ol class="timeline" id="timeline"></ol>
         </div>
       </section>
-      <section class="step" id="step-4">
-        <div id="head-4"></div>
-        <div class="step-body" id="body-4">
+      <section class="step" id="step-3">
+        <div id="head-3"></div>
+        <div class="step-body" id="body-3">
           <div id="verdict"></div>
           <div class="actions" id="next"></div>
         </div>
@@ -1043,14 +1045,15 @@ $("events-btn").addEventListener("click", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The steps: 1 incident, 2 investigator, 3 investigate, 4 verdict
+// The steps: 1 scenario (pick it, run it), 2 investigate, 3 verdict. Running
+// the scenario and investigating it are separate: break the shop, look
+// around, then ask the investigator.
 
 const VARIANTS = [
   { id: "A", name: "Bare loop", note: "One kubectl tool that runs any command." },
   { id: "B", name: "Four tools", note: "Four read-only tools behind an allow-list, results capped." },
   { id: "C", name: "Full harness", note: "B, plus an evidence gate that checks every quote." },
 ];
-const variantName = (id) => VARIANTS.find((v) => v.id === id)?.name ?? "";
 
 function models() {
   return runner.status?.models ?? [{ id: "claude", name: "Claude Opus 5.5", available: false }, { id: "scripted", name: "Scripted (no API calls)", available: false }];
@@ -1060,24 +1063,21 @@ function chosenModel() {
   const pick = list.find((m) => m.id === prefs.model && m.available);
   return pick ?? list.find((m) => m.available && m.id === "claude") ?? list.find((m) => m.available) ?? list[1];
 }
-const plan = () => ({ variant: prefs.variant, model: chosenModel().id });
 const busy = () => runner.up && runner.job?.state === "running";
 const scenarioInfo = (id) => runner.scenarios.find((s) => s.id === id) ?? (activeScenario()?.id === id ? activeScenario() : null);
+const nameOf = (id) => (id ? scenarioName(id, scenarioInfo(id)?.title ?? id) : "");
 
-/** Positive proof that this scenario's fault is in place now, so Start can skip the setup. */
-function setupReady(id) {
-  const j = runner.up ? runner.job : null;
-  if (!id || !j || j.scenario !== id || j.state === "running" || activeScenario()?.id !== id) return false;
-  return j.action === "investigate" || (j.action === "break" && j.state === "ready");
-}
+/** The scenario is on the cluster now (its setup may have been stopped partway). */
+const live = (id) => Boolean(id) && activeScenario()?.id === id && !(busy() && runner.job.action !== "investigate");
+/** The last setup of this scenario didn't finish, so its fault may not show fully. */
+const incomplete = (id) => runner.job?.action === "break" && runner.job.scenario === id && runner.job.state === "failed";
 
 /**
- * What steps 3 and 4 show, read from the runner, so a reload lands on the right step:
- *   reset, reset-failed  restoring the healthy shop (step 1 shows it)
- *   setup, setup-failed  setting up a scenario before its investigation
- *   starting             set up; the investigation should start any moment
- *   pending              an investigation started; its transcript isn't here yet
- *   run                  the investigation of the cluster as it is now
+ * What the runner is doing, so a reload lands on the right step:
+ *   reset, reset-failed  restoring the healthy shop (step 1)
+ *   setup, setup-failed  running a scenario (step 1)
+ *   pending              an investigation started; its transcript isn't here yet (step 2)
+ *   run                  the investigation of the cluster as it is now (steps 2 and 3)
  */
 function context() {
   const j = runner.up ? runner.job : null;
@@ -1088,10 +1088,7 @@ function context() {
   }
   if (j?.action === "break") {
     if (j.state === "running") return { kind: "setup", job: j };
-    if (j.state === "failed") return { kind: "setup-failed", job: j };
-    // The runner starts the investigation the moment the setup is ready; if it
-    // couldn't, it only says so in its terminal, so offer the button after a while.
-    return j.then ? { kind: "starting", job: j, late: Date.now() / 1000 - j.finished > 10 } : null;
+    return j.state === "failed" ? { kind: "setup-failed", job: j } : null;
   }
   if (j?.action === "investigate" && j.id !== inv.id) return { kind: "pending", job: j };
   const v = currentInvestigation();
@@ -1099,16 +1096,16 @@ function context() {
 }
 
 const scenarioOf = (ctx) => ctx?.job?.scenario ?? ctx?.v?.scenario ?? null;
-const planOf = (ctx) => ctx?.job?.then ?? ctx?.job?.plan ?? ctx?.v?.plan ?? null;
 
 function openStep(ctx) {
-  if (ctx?.kind === "reset" || ctx?.kind === "reset-failed") return 1;
+  if (ctx?.kind === "reset" || ctx?.kind === "reset-failed" || ctx?.kind === "setup") return 1;
   if (flow.override && !busy()) return flow.override;
-  if (ctx) return 3;
-  return flow.scenario ? 2 : 1;
+  if (ctx?.kind === "setup-failed") return 1;
+  if (ctx) return 2;
+  return live(flow.scenario) ? 2 : 1;
 }
 
-/** A job the page hasn't seen yet closes a reopened step, so steps 3 and 4 follow it. */
+/** A job the page hasn't seen yet closes a reopened step, so the steps follow it. */
 function noteJob() {
   const id = runner.job?.id ?? null;
   if (id === null || id === flow.seenJob) return;
@@ -1129,39 +1126,14 @@ function put(id, html) {
   if (attr) (attr[0] === "id" ? $(attr[1]) : el.querySelector(`[${attr[0]}="${CSS.escape(attr[1])}"]`))?.focus();
 }
 
-function headHtml(n, st, title, sum, action = "", chip = "") {
+function headHtml(n, st, title, sum, action = "", chip = "", attr = `data-goto="${n}"`) {
   const inner = `<span class="step-num">${st === "done" ? ICON.check : n}</span>
     <span class="step-text"><span class="step-title">${title}</span>${sum ? `<span class="step-sum">${esc(sum)}</span>` : ""}</span>${chip}${action ? `<span class="step-act">${action}</span>` : ""}`;
-  return action ? `<button type="button" class="step-head" data-goto="${n}">${inner}</button>` : `<div class="step-head">${inner}</div>`;
+  return action ? `<button type="button" class="step-head" ${attr}>${inner}</button>` : `<div class="step-head">${inner}</div>`;
 }
 
 const spin = (cls = "") => `<span class="spinner ${cls}" style="width:10px;height:10px;border-width:1.5px" aria-hidden="true"></span>`;
-
-function step3Sum(ctx, run, v) {
-  if (!run) return ctx && flow.override ? "The last run is still here." : "Starts when you press Start.";
-  const now = Date.now() / 1000;
-  switch (ctx.kind) {
-    case "setup": return `Setting up the shop · ${clock(now - ctx.job.started)}`;
-    case "setup-failed": return "The setup failed.";
-    case "starting": return ctx.late ? "The investigation didn't start." : "Starting the investigation…";
-    case "pending": return "Starting the investigation…";
-    case "run": {
-      const calls = inv.events.slice(0, inv.shown).filter((e) => e.type === "tool_call").length;
-      return `${clock((v.finished ?? now) - v.started)} · ${plural(calls, "tool call")}`;
-    }
-  }
-  return "";
-}
-
-function step3Chip(ctx, run, v, playing) {
-  if (!run) return "";
-  if (ctx.kind === "setup") return `<span class="chip">${spin()}Setting up</span>`;
-  if (ctx.kind === "pending" || (ctx.kind === "starting" && !ctx.late)) return `<span class="chip agent">${spin("agent")}Starting</span>`;
-  if (ctx.kind !== "run") return `<span class="chip bad">Didn't start</span>`;
-  if (playing) return `<span class="chip agent">${spin("agent")}Investigating</span>`;
-  if (v.state === "failed") return `<span class="chip bad">${v.error === STOPPED ? "Stopped" : "Failed"}</span>`;
-  return "";
-}
+const btn = (attrs, label, cls = "", disabled = false) => `<button type="button" class="btn small ${cls}" ${attrs}${disabled ? " disabled" : ""}>${label}</button>`;
 
 function phasesHtml(j) {
   if (!j.phases?.length) return `<p class="hint">Starting…</p>`;
@@ -1175,77 +1147,63 @@ function phasesHtml(j) {
   }).join("")}</ul>`;
 }
 
-const AFTER = (lock) => ["2:Try another variant", "1:Another incident"].map((x) => {
-  const [n, label] = x.split(":");
-  return `<button type="button" class="btn small" data-goto="${n}"${lock ? " disabled" : ""}>${label}</button>`;
-}).join("") + `<button type="button" class="btn small" data-reset${lock ? " disabled" : ""}>Restore the healthy shop</button>`;
-
-function runStatusHtml(ctx, v, end, lock) {
-  if (!ctx) return "";
-  const j = ctx.job;
-  switch (ctx.kind) {
-    case "setup":
-      return `${phasesHtml(j)}<div class="actions"><button type="button" class="btn small danger" data-stop>Stop</button>
-        ${j.then ? `<span class="note">Then variant ${esc(j.then.variant)} investigates with ${esc(j.then.model_name)}.</span>` : ""}</div>`;
-    case "setup-failed":
-      return `${phasesHtml(j)}<div class="box bad" style="margin-top:12px"><strong>Couldn't set up ${esc(scenarioName(j.scenario, j.title))}</strong>${esc(j.error ?? "The setup failed.")} The shop may be half set up.</div>
-        <div class="actions"><button type="button" class="btn small primary" data-retry>Try again</button>
-        <button type="button" class="btn small" data-reset>Restore the healthy shop</button>
-        <button type="button" class="btn small" data-dismiss="${esc(j.id)}">Dismiss</button></div>`;
-    case "starting":
-      return ctx.late
-        ? `<div class="box warn"><strong>The investigation didn't start</strong>The shop is set up. The runner's terminal says why.</div>
-          <div class="actions"><button type="button" class="btn small primary" data-investigate>${ICON.play}Investigate</button></div>`
-        : `<p class="hint">The shop is ready. Starting the investigation…</p>`;
-    case "pending":
-      return `<p class="hint">Starting the investigation…</p>`;
-    case "run":
-      if (v.state === "running") {
-        return `<div class="actions" style="margin:0 0 4px"><button type="button" class="btn small danger" data-stop>Stop</button>
-          <span class="note">Variant ${esc(v.plan?.variant)} · ${esc(v.plan?.model_name)}</span></div>`;
-      }
-      if (v.state === "failed" && !end) {
-        return (v.error === STOPPED
-          ? `<p class="hint">Stopped before it reached a diagnosis.</p>`
-          : `<div class="box bad"><strong>The investigation didn't finish</strong>${esc(v.error)}</div>`) + `<div class="actions">${AFTER(lock)}</div>`;
-      }
-      return "";
-  }
-  return "";
-}
-
+/** Step 1 while something runs or after it failed: restoring, or running a scenario. */
 function status1Html(ctx) {
   if (ctx?.kind === "reset") {
     const j = ctx.job;
     return `<div class="status-row"><span class="spinner" aria-hidden="true"></span>
       <div class="grow"><b>Restoring the healthy shop</b><div class="note">${esc(j.phase ?? "Starting")} · ${clock(Date.now() / 1000 - j.started)}</div></div>
-      <button type="button" class="btn small danger" data-stop>Stop</button></div>`;
+      ${btn("data-stop", "Stop", "danger")}</div>`;
   }
   if (ctx?.kind === "reset-failed") {
     return `<div class="box bad" style="margin-bottom:12px"><strong>Couldn't restore the shop</strong>${esc(ctx.job.error ?? "The job failed.")}
-      <div class="actions"><button type="button" class="btn small" data-reset>Try again</button>
-      <button type="button" class="btn small" data-dismiss="${esc(ctx.job.id)}">Dismiss</button></div></div>`;
+      <div class="actions">${btn("data-reset", "Try again")}${btn(`data-dismiss="${esc(ctx.job.id)}"`, "Dismiss")}</div></div>`;
   }
-  return flow.error?.step === 1 ? `<div class="box bad" style="margin-bottom:12px"><strong>Couldn't start</strong>${esc(flow.error.text)}</div>` : "";
+  if (ctx?.kind === "setup") {
+    return `${phasesHtml(ctx.job)}<div class="actions">${btn("data-stop", "Stop", "danger")}
+      <span class="note">Waits until the fault shows in the shop. No API calls.</span></div>`;
+  }
+  if (ctx?.kind === "setup-failed") {
+    const j = ctx.job;
+    const stopped = /stopped from the page/i.test(j.error ?? "");
+    const onCluster = activeScenario()?.id === j.scenario;
+    return `${phasesHtml(j)}<div class="box ${stopped ? "warn" : "bad"}" style="margin-top:12px"><strong>${stopped ? "Stopped before the fault was fully in place" : "The setup failed"}</strong>
+      ${stopped ? "" : `${esc(j.error ?? "")} `}The shop may be half set up.</div>
+      <div class="actions">${btn(`data-run="${esc(j.scenario)}"`, `${ICON.play}Run it again`, "primary")}
+      ${btn(`data-dismiss="${esc(j.id)}"`, onCluster ? "Investigate anyway" : "Pick another")}
+      ${btn("data-reset", "Restore the healthy shop")}</div>`;
+  }
+  return "";
 }
 
-function step2Html(lock) {
+/** The panel under the picked scenario: run it, or carry on with it if it's already live. */
+function runPanelHtml(id, lock) {
+  const err = flow.error?.step === 1 ? `<div class="box bad"><strong>Couldn't start</strong>${esc(flow.error.text)}</div>` : "";
+  if (live(id)) {
+    return `<div class="sc-run"><span class="note">${incomplete(id) ? "On the cluster, but its setup was stopped partway." : "The fault is live on the cluster."}</span>
+      <div class="actions" style="margin:0">${btn("data-back", `${ICON.search}Continue to investigate`, "primary", lock)}${btn(`data-run="${esc(id)}"`, "Run it again", "", lock)}</div>${err}</div>`;
+  }
+  const other = activeScenario() && activeScenario().id !== id ? activeScenario() : null;
+  return `<div class="sc-run">
+    <button type="button" class="btn primary" data-run="${esc(id)}"${runner.up && !lock ? "" : " disabled"}>${ICON.play}Run the scenario</button>
+    <span class="note">Rebuilds the shop with this fault, starts traffic and waits until the fault shows. About a minute, no API calls.${other ? ` Replaces ${esc(nameOf(other.id))}.` : ""}</span>${err}</div>`;
+}
+
+function form2Html(lock) {
   const model = chosenModel();
-  const sc = scenarioInfo(flow.scenario);
-  const reuse = setupReady(flow.scenario);
+  const id = flow.scenario;
   const sandboxDown = runner.up && runner.status && !runner.status.sandbox;
   const claude = models().find((m) => m.id === "claude");
   const why = sandboxDown ? "needs make sandbox" : "needs the API key";
   const hint = !runner.up ? ""
     : sandboxDown ? `<p class="note" style="margin-top:6px">The sandbox isn't running. Start it with <code>make sandbox</code>.</p>`
     : claude && !claude.available ? `<p class="note" style="margin-top:6px">Claude needs the API key: put it in <code>.env</code> and run <code>make sandbox</code>.</p>` : "";
-  const can = runner.up && !lock && sc && model.available;
-  const how = !sc ? "Pick an incident first."
-    : reuse ? "The shop already has this fault, so it isn't set up again."
-    : "Sets up the scenario (about a minute), then investigates.";
+  const ready = live(id);
+  const can = runner.up && !lock && ready && model.available;
   const cost = !model.available ? ""
     : model.id === "claude" ? `<span class="note cost">Calls ${esc(model.name)}: this run costs money.</span>`
     : `<span class="note">Free: replays a hand-written solution, no API calls.</span>`;
+  const warn = ready && incomplete(id) ? `<div class="box warn">The setup was stopped partway, so the fault may not show fully.</div>` : "";
   const err = flow.error?.step === 2 ? `<div class="box bad"><strong>Couldn't start</strong>${esc(flow.error.text)}</div>` : "";
   return `<span class="field-label" id="variant-label">Harness</span>
     <div class="variants" role="radiogroup" aria-labelledby="variant-label">${VARIANTS.map((v) =>
@@ -1256,11 +1214,24 @@ function step2Html(lock) {
       `<option value="${esc(m.id)}"${m.id === model.id ? " selected" : ""}${m.available ? "" : " disabled"}>${esc(m.name)}${m.available ? "" : ` (${why})`}</option>`).join("")}</select>
     ${hint}
     <div class="start">
-      <button type="button" class="btn primary big" data-start${can ? "" : " disabled"}>${ICON.play}${reuse ? "Investigate" : "Break it and investigate"}</button>
-      <span class="note">${how}</span>
-      ${cost}
-      ${err}
+      <button type="button" class="btn primary big" data-investigate${can ? "" : " disabled"}>${ICON.search}Investigate</button>
+      ${ready ? cost : `<span class="note">Run the scenario first.</span>`}
+      ${warn}${err}
     </div>`;
+}
+
+const AFTER = (lock) => btn(`data-goto="2"`, "Try another variant", "", lock) + btn(`data-goto="1"`, "Another scenario", "", lock) + btn("data-reset", "Restore the healthy shop", "", lock);
+
+function runStatusHtml(ctx, v, end, lock) {
+  if (ctx?.kind === "pending") return `<p class="hint">Starting the investigation…</p>`;
+  if (!v) return "";
+  if (v.state === "running") return `<div class="actions" style="margin:0 0 4px">${btn("data-stop", "Stop", "danger")}</div>`;
+  if (v.state === "failed" && !end) {
+    return (v.error === STOPPED
+      ? `<p class="hint">Stopped before it reached a diagnosis.</p>`
+      : `<div class="box bad"><strong>The investigation didn't finish</strong>${esc(v.error)}</div>`) + `<div class="actions">${AFTER(lock)}</div>`;
+  }
+  return "";
 }
 
 function renderSteps() {
@@ -1269,32 +1240,47 @@ function renderSteps() {
   if (ctx && !resetting && !flow.override) flow.scenario = scenarioOf(ctx) ?? flow.scenario;
   else if (!ctx && !flow.scenario && !flow.override && activeScenario()) flow.scenario = activeScenario().id;
   const open = openStep(ctx);
-  const run = open === 3;
-  const v = ctx?.kind === "run" ? ctx.v : null;
+  const runMode = open === 2 && (ctx?.kind === "run" || ctx?.kind === "pending") && !(flow.override === 2 && !busy());
+  const v = runMode && ctx.kind === "run" ? ctx.v : null;
   const end = v ? inv.events.slice(0, inv.shown).find((e) => e.type === "run_end") : null;
   const playing = Boolean(v && (v.state === "running" || inv.shown < inv.events.length));
-  const lock = busy() || ctx?.kind === "pending" || (ctx?.kind === "starting" && !ctx.late);
-  const stateOf = (n) => run
-    ? (n < 3 ? "done" : n === 3 ? (end ? "done" : "current") : end ? "current" : "pending")
-    : n < open ? "done" : n === open ? "current" : "pending";
-  [1, 2, 3, 4].forEach((n) => { $(`step-${n}`).className = `step ${stateOf(n)}`; });
+  const lock = busy() || ctx?.kind === "pending";
+  const working = ctx?.kind === "setup" || ctx?.kind === "setup-failed" || ctx?.kind === "reset";
+  const stateOf = (n) => {
+    if (n < open) return "done";
+    if (n > open) return n === 3 && end ? "current" : "pending";
+    return n === 2 && end ? "done" : "current";
+  };
+  [1, 2, 3].forEach((n) => { $(`step-${n}`).className = `step ${stateOf(n)}`; });
   $("body-1").hidden = open !== 1;
   $("body-2").hidden = open !== 2;
-  $("body-3").hidden = !run;
-  $("body-4").hidden = !(run && end);
+  $("body-3").hidden = !end;
+  $("list-1").hidden = working && open === 1;
+  $("foot-1").hidden = working && open === 1;
+  $("form-2").hidden = runMode;
+  $("run-status").hidden = !runMode;
   $("timeline").hidden = !v;
 
   const canChange = runner.up && !lock;
-  const sc = scenarioInfo(flow.scenario);
-  const scName = flow.scenario ? scenarioName(flow.scenario, sc?.title ?? ctx?.job?.title ?? v?.title ?? flow.scenario) : "";
-  const p = (run && planOf(ctx)) || { variant: prefs.variant, model_name: chosenModel().name };
+  const now = Date.now() / 1000;
   const s1 = stateOf(1), s2 = stateOf(2);
-  put("head-1", headHtml(1, s1, "Incident", s1 === "done" ? scName : "Pick what breaks in the shop.", s1 === "done" && canChange ? "Change" : ""));
-  put("head-2", headHtml(2, s2, "Investigator",
-    s2 === "done" ? `Variant ${p.variant} · ${variantName(p.variant)} · ${p.model_name ?? ""}` : s2 === "current" ? "Choose the harness and the model." : "",
-    s2 === "done" && canChange ? "Change" : ""));
-  put("head-3", headHtml(3, stateOf(3), "Investigate", step3Sum(ctx, run, v), !run && ctx && flow.override ? "Show" : "", step3Chip(ctx, run, v, playing)));
-  put("head-4", headHtml(4, stateOf(4), "Verdict", end ? diagnosisLabel(end.diagnosis) : "The diagnosis, checked against the answer key.", "",
+  let sum1 = "Pick what breaks in the shop, then run it.", chip1 = "";
+  if (ctx?.kind === "reset") { sum1 = "Restoring the healthy shop"; chip1 = `<span class="chip">${spin()}Restoring</span>`; }
+  else if (ctx?.kind === "setup") { sum1 = `${nameOf(ctx.job.scenario)} · ${clock(now - ctx.job.started)}`; chip1 = `<span class="chip">${spin()}Running</span>`; }
+  else if (open === 1 && ctx?.kind === "setup-failed") { sum1 = nameOf(ctx.job.scenario); chip1 = `<span class="chip warn">Didn't finish</span>`; }
+  else if (s1 === "done") { sum1 = nameOf(flow.scenario); chip1 = live(flow.scenario) ? `<span class="chip bad">Live</span>` : ""; }
+  put("head-1", headHtml(1, s1, "Scenario", sum1, s1 === "done" && canChange ? "Change" : "", chip1));
+
+  let sum2 = s2 === "pending" ? "After the scenario runs." : "Choose the harness and the model.", chip2 = "", act2 = "", attr2;
+  if (runMode && ctx.kind === "pending") { sum2 = "Starting…"; chip2 = `<span class="chip agent">${spin("agent")}Starting</span>`; }
+  else if (v) {
+    const calls = inv.events.slice(0, inv.shown).filter((e) => e.type === "tool_call").length;
+    sum2 = `Variant ${v.plan?.variant} · ${v.plan?.model_name} · ${clock((v.finished ?? now) - v.started)} · ${plural(calls, "tool call")}`;
+    if (playing) chip2 = `<span class="chip agent">${spin("agent")}Investigating</span>`;
+    else if (v.state === "failed") chip2 = `<span class="chip bad">${v.error === STOPPED ? "Stopped" : "Failed"}</span>`;
+  } else if (open === 2 && ctx?.kind === "run" && flow.override === 2) { act2 = "Show the last run"; attr2 = "data-back"; }
+  put("head-2", headHtml(2, s2, "Investigate", sum2, act2, chip2, attr2));
+  put("head-3", headHtml(3, stateOf(3), "Verdict", end ? diagnosisLabel(end.diagnosis) : "The diagnosis, checked against the answer key.", "",
     end && v.grade ? gradeChip(v.grade) : end && v.state === "running" ? `<span class="chip">${spin()}Grading</span>` : ""));
 
   put("notice", runner.up ? "" : `<div class="box warn"><strong>Start the runner to break things</strong>It's a small helper that sets up scenarios and runs the investigator for this page. In the project folder: <code>make runner</code></div>`);
@@ -1302,14 +1288,15 @@ function renderSteps() {
   const onCluster = activeScenario()?.id;
   put("list-1", runner.scenarios.map((s) => {
     const n = parseInt(s.id, 10);
-    return `<button type="button" class="sc" data-pick="${esc(s.id)}" title="${esc(`Alert: ${s.alert}`)}" aria-pressed="${flow.scenario === s.id}"${lock || !runner.up ? " disabled" : ""}>
-      <span class="n">${Number.isNaN(n) ? "" : n}</span><span class="t">${esc(s.title)}</span>${onCluster === s.id ? `<span class="tag">On the cluster</span>` : "<span></span>"}
-      <span class="a">Alert: ${esc(s.alert)}</span></button>`;
+    const picked = flow.scenario === s.id;
+    return `<button type="button" class="sc" data-pick="${esc(s.id)}" title="${esc(`Alert: ${s.alert}`)}" aria-pressed="${picked}"${lock || !runner.up ? " disabled" : ""}>
+      <span class="n">${Number.isNaN(n) ? "" : n}</span><span class="t">${esc(s.title)}</span>${onCluster === s.id ? `<span class="tag">Live</span>` : "<span></span>"}
+      <span class="a">Alert: ${esc(s.alert)}</span></button>${picked && runner.up ? runPanelHtml(s.id, lock) : ""}`;
   }).join(""));
   const healthy = !onCluster && state?.ok && state.workloads.length > 0 && state.workloads.every((w) => w.health === "ok");
-  put("foot-1", runner.up ? `<button type="button" class="btn small" data-reset${lock || healthy ? " disabled" : ""}>Restore the healthy shop</button>
+  put("foot-1", runner.up ? `${btn("data-reset", "Restore the healthy shop", "", lock || healthy)}
     <span>${healthy ? "The shop is healthy." : "Puts every workload back to normal."}</span>` : "");
-  put("body-2", step2Html(lock));
+  put("form-2", form2Html(lock));
   put("run-status", runStatusHtml(ctx, v, end, lock));
   const verdict = end ? verdictHtml(end, v) : "";
   if ($("verdict").dataset.html !== verdict) {
@@ -1318,36 +1305,38 @@ function renderSteps() {
   }
   put("next", end ? AFTER(lock) : "");
 
-  if (open !== flow.lastOpen) {
+  const where = `${open}${runMode ? "r" : ""}${working ? "w" : ""}`;
+  if (where !== flow.lastOpen) {
     const first = flow.lastOpen === null;
-    flow.lastOpen = open;
+    flow.lastOpen = where;
     if (!first) $(`step-${open}`).scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 }
 
-async function start(id, p, reuse = setupReady(id)) {
-  if (!id) return;
+async function act(path, payload, step) {
   flow.error = null;
-  const pick = { variant: p.variant, model: p.model };
-  const r = reuse
-    ? await post("/api/investigate", { scenario: id, ...pick })
-    : await post("/api/run", { scenario: id, investigate: pick });
-  if (!r) flow.error = { step: 2, text: "The runner didn't answer. Is make runner still running?" };
-  else if (r.body?.error && !r.body.job) flow.error = { step: 2, text: r.body.error };
-  if (flow.error) flow.override = 2;
+  const r = await post(path, payload);
+  if (!r) flow.error = { step, text: "The runner didn't answer. Is make runner still running?" };
+  else if (r.body?.error && !r.body.job) flow.error = { step, text: r.body.error };
+  if (flow.error) flow.override = step;
   renderSteps();
-  pollInvestigation();
+  return !flow.error;
 }
 
-async function restore() {
-  flow.error = null;
+function runScenario(id) {
+  flow.scenario = id;
+  return act("/api/run", { scenario: id }, 1);
+}
+
+async function investigate() {
+  const model = chosenModel();
+  if (await act("/api/investigate", { scenario: flow.scenario, variant: prefs.variant, model: model.id }, 2)) pollInvestigation();
+}
+
+function restore() {
   flow.scenario = null;
   flow.override = null;
-  const r = await post("/api/reset", {});
-  if (!r) flow.error = { step: 1, text: "The runner didn't answer. Is make runner still running?" };
-  else if (r.body?.error && !r.body.job) flow.error = { step: 1, text: r.body.error };
-  if (flow.error) flow.override = 1;
-  renderSteps();
+  return act("/api/reset", {}, 1);
 }
 
 async function stopJob() {
@@ -1359,23 +1348,30 @@ $("steps").addEventListener("click", (ev) => {
   const t = ev.target;
   const goto = t.closest("[data-goto]")?.dataset.goto;
   if (goto) {
-    if (goto === "3") flow.override = null;
-    else if (!busy()) { flow.override = Number(goto); flow.error = null; }
+    if (!busy()) { flow.override = Number(goto); flow.error = null; }
     renderSteps();
     return;
   }
+  if (t.closest("[data-back]")) { flow.override = null; renderSteps(); return; }
   const pick = t.closest("[data-pick]")?.dataset.pick;
-  if (pick) { flow.scenario = pick; flow.override = 2; flow.error = null; renderSteps(); return; }
+  if (pick) {
+    flow.scenario = pick;
+    flow.override = 1;
+    flow.error = null;
+    renderSteps();
+    return;
+  }
   const variant = t.closest("[data-variant]")?.dataset.variant;
   if (variant) { prefs.variant = variant; store.set("variant", variant); renderSteps(); return; }
-  if (t.closest("[data-start]")) { start(flow.scenario, plan()); return; }
-  if (t.closest("[data-retry]")) { start(runner.job.scenario, runner.job.then ?? plan(), false); return; }
-  if (t.closest("[data-investigate]")) { start(runner.job.scenario, runner.job.then ?? plan(), true); return; }
+  const run = t.closest("[data-run]")?.dataset.run;
+  if (run) { runScenario(run); return; }
+  if (t.closest("[data-investigate]")) { investigate(); return; }
   if (t.closest("[data-reset]")) { restore(); return; }
   if (t.closest("[data-stop]")) { stopJob(); return; }
   const dismiss = t.closest("[data-dismiss]")?.dataset.dismiss;
   if (dismiss) {
     flow.dismissed = Number(dismiss);
+    flow.override = null;
     try { sessionStorage.setItem("dismissedJob", dismiss); } catch {}
     renderSteps();
     return;
@@ -1525,7 +1521,7 @@ function revealNext() {
   renderSteps();
   markGraph();
   renderIncident();
-  if (html && atBottom && !$("body-3").hidden) box.scrollTop = box.scrollHeight;
+  if (html && atBottom && !$("body-2").hidden) box.scrollTop = box.scrollHeight;
 }
 
 function startReveal(instant) {
@@ -1599,7 +1595,10 @@ async function pollRunner() {
       runner.scenarios = (await runnerFetch("/api/scenarios")).body.scenarios ?? [];
     }
     runner.up = true;
+    // A job that started or ended changed the cluster: fetch its state now, not on the next tick.
+    const was = runner.job ? `${runner.job.id}:${runner.job.state}` : "";
     runner.job = r.body.job;
+    if (was !== (runner.job ? `${runner.job.id}:${runner.job.state}` : "")) tick();
     runner.status = r.body.status ?? null;
     noteJob();
   } catch {

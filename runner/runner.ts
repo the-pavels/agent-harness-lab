@@ -86,8 +86,6 @@ type Job = {
   error: string | null;
   log: string[];
   killed?: string;
-  // break: an investigation to start once the scenario is ready
-  then?: Plan;
   // investigate
   plan?: Plan;
   resultsDir?: string;
@@ -181,10 +179,6 @@ function finish(j: Job, state: "ready" | "failed", error: string | null = null):
   console.log(
     `runner: job ${j.id} ${j.action} ${j.scenario ?? ""} -> ${state} in ${(t - j.started).toFixed(0)}s` + (error ? ` (${error})` : ""),
   );
-  if (state === "ready" && j.action === "break" && j.then && j.scenario) {
-    const error = start("investigate", j.scenario, j.then);
-    if (error) console.log(`runner: couldn't start the investigation: ${error}`);
-  }
 }
 
 function kill(proc: ChildProcess, reason?: string): void {
@@ -287,7 +281,6 @@ function start(action: Job["action"], scenario: string | null = null, plan?: Pla
     last_line: "",
     error: null,
     log: [],
-    ...(action === "break" && plan ? { then: plan } : {}),
     ...(action === "investigate" ? { plan, resultsDir } : {}),
   };
   if (action === "investigate") {
@@ -305,13 +298,13 @@ function planView(plan: Plan | undefined): Record<string, unknown> | null {
 
 function jobView(j: Job | null = job): Record<string, unknown> | null {
   if (!j) return null;
-  const { log, killed: _killed, resultsDir, then, plan, ...view } = j;
+  const { log, killed: _killed, resultsDir, plan, ...view } = j;
   if (j.action === "investigate" && j.state === "running" && resultsDir) {
     const run = runDir(resultsDir);
     if (run && existsSync(join(run, "transcript.jsonl"))) setPhase(j, "Investigating");
     view.phase = j.phase;
   }
-  return { ...view, phases: j.phases.map((p) => ({ ...p })), log_tail: log.slice(-25), then: planView(then), plan: planView(plan) };
+  return { ...view, phases: j.phases.map((p) => ({ ...p })), log_tail: log.slice(-25), plan: planView(plan) };
 }
 
 function investigationView(since: number): Record<string, unknown> | null {
@@ -408,11 +401,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   let error: string | null;
   if (path === "/api/run") {
-    const then = parsePlan(body.investigate);
-    if (then === "invalid") return send(res, 400, { error: "invalid investigation settings" }, origin);
-    await refreshGateway();
-    if (then && !modelAvailable(then.model)) return send(res, 400, { error: unavailable(then.model) }, origin);
-    error = start("break", String(body.scenario ?? ""), then ?? undefined);
+    error = start("break", String(body.scenario ?? ""));
   } else if (path === "/api/investigate") {
     const plan = parsePlan(body);
     if (!plan || plan === "invalid") return send(res, 400, { error: "invalid investigation settings" }, origin);
