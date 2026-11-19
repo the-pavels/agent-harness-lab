@@ -50,7 +50,7 @@ export KUBECTL
 export INVESTIGATOR_KUBECONFIG
 export SANDBOX_KUBECONFIG SANDBOX_NET HARNESS_IMAGE
 
-.PHONY: demo cluster cluster-delete reset-shop break alerts verify-alerts runner investigator-kubeconfig verify-cluster images app viz check eval suite report sandbox sandbox-images sandbox-delete verify-sandbox verify-model-path
+.PHONY: demo cluster cluster-delete reset-shop break alerts verify-alerts runner investigator-kubeconfig verify-cluster images app viz check eval suite report regrade sandbox sandbox-images sandbox-delete verify-sandbox verify-model-path
 
 demo: cluster app viz
 
@@ -191,6 +191,7 @@ eval: node_modules $(KUBECTL) sandbox-images
 #   make suite MODEL=anthropic:claude-opus-5-5 TRIALS=3
 #   make suite MODEL=fake TRIALS=1      the hand solutions, no API calls
 # make report DIR="runs/suite-<time> ..." prints the table again, over one or more folders.
+# make regrade DIR="runs/suite-<time> ..." grades finished runs again with the current checks.
 TRIALS ?= 3
 suite: node_modules $(KUBECTL) sandbox-images
 	@[ -n "$(MODEL)" ] && [ "$(MODEL)" != "fake:" ] || { echo "usage: make suite MODEL=anthropic:claude-opus-5-5|anthropic:claude-haiku-5-5|fake [TRIALS=3] [EFFORT=medium]"; exit 1; }
@@ -199,6 +200,10 @@ suite: node_modules $(KUBECTL) sandbox-images
 report: node_modules
 	@[ -n "$(DIR)" ] || { echo "usage: make report DIR=runs/suite-<time>"; exit 1; }
 	@node evals/report.ts $(DIR)
+
+regrade: node_modules
+	@[ -n "$(DIR)" ] || { echo "usage: make regrade DIR=runs/suite-<time>"; exit 1; }
+	@node evals/regrade.ts $(DIR)
 
 # The harness runs in a container on an internal network with no route out.
 # Its one neighbour, the egress proxy, forwards to the API server and runs the

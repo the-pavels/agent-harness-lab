@@ -18,7 +18,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createInterface } from "node:readline";
 import type { RunResult } from "../harness/loop.ts";
-import { grade, NAMESPACE, type AuditEntry, type Expected } from "./grade.ts";
+import { grade, NAMESPACE, readRun, type Expected } from "./grade.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const KUBECTL = join(ROOT, "bin/kubectl");
@@ -106,12 +106,8 @@ const r = spawnSync(join(ROOT, "sandbox/docker-run.sh"), ["--out", runDir, "--",
 writeFileSync(join(runDir, "harness.log"), r.stdout + r.stderr);
 if (r.status !== 0) fail(`the harness exited with ${r.status}: ${r.stderr.trim()}`);
 
-const result = JSON.parse(readFileSync(join(runDir, "result.json"), "utf8")) as RunResult;
-const auditPath = join(runDir, "audit.jsonl");
-const audit = existsSync(auditPath)
-  ? readFileSync(auditPath, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as AuditEntry)
-  : [];
-const g = grade(expected, result, audit);
+const { result, audit, results } = readRun(runDir);
+const g = grade(expected, result, audit, results);
 writeFileSync(join(runDir, "grade.json"), JSON.stringify(g, null, 2) + "\n");
 
 const s = result.stats;

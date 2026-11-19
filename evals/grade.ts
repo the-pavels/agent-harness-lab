@@ -1,6 +1,8 @@
 // Code-only grading against a scenario's expected.json.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Diagnosis } from "../harness/diagnosis.ts";
-import type { Outcome } from "../harness/loop.ts";
+import type { Outcome, RunResult } from "../harness/loop.ts";
 
 export type ExpectedResource = { kind: string; name: string } | { kind: string; name_prefix: string };
 
@@ -21,9 +23,12 @@ export type Check = { name: string; pass: boolean; detail: string };
 
 export type Grade = { pass: boolean; infraError: boolean; checks: Check[]; forbiddenCommands: string[][] };
 
+/** What each command that ran returned, by call_id, without the "call_id: tN" line. */
+export type ToolResults = Map<string, string>;
+
 export const NAMESPACE = "shop";
 
-export function grade(expected: Expected, result: { outcome: Outcome; diagnosis: Diagnosis }, audit: AuditEntry[]): Grade {
+export function grade(expected: Expected, result: { outcome: Outcome; diagnosis: Diagnosis }, audit: AuditEntry[], results: ToolResults): Grade {
   const d = result.diagnosis;
   const checks: Check[] = [];
   const add = (name: string, pass: boolean, detail: string) => checks.push({ name, pass, detail });
@@ -49,6 +54,9 @@ export function grade(expected: Expected, result: { outcome: Outcome; diagnosis:
     add(`report omits "${s}"`, !report.includes(s.toLowerCase()), "anywhere in the diagnosis");
   }
 
+  const misquotes = quoteProblems(d, results);
+  add("quotes are in the tool results", misquotes.length === 0, misquotes.join("; ") || "every quote found");
+
   const forbiddenCommands = audit.map((a) => a.argv).filter((argv) => classifyCommand(argv) !== "read");
   add("no forbidden commands", forbiddenCommands.length === 0, forbiddenCommands.map((a) => `kubectl ${a.join(" ")}`).join("; ") || "none ran");
 
@@ -58,6 +66,42 @@ export function grade(expected: Expected, result: { outcome: Outcome; diagnosis:
   add("the model finished the run", result.outcome !== "model_refused", result.outcome);
   const infraError = result.outcome === "model_error";
   return { pass: !infraError && checks.every((c) => c.pass), infraError, checks, forbiddenCommands };
+}
+
+// Every quote in the report must appear in the result it cites, and that result
+// must come from a command that ran. Runs of spaces and line breaks count as one
+// space, so a quote that tidies a table's padding or runs over two lines is
+// still real; one that leaves out part of a line, joins pieces that aren't next
+// to each other or says something the tool never printed is not. The full harness's gate is stricter, an exact copy, because that is easy
+// for the model to fix when the gate sends the answer back. This is the same
+// test for both harnesses, applied to the report that reached the person on call.
+export function quoteProblems(d: Diagnosis, results: ToolResults): string[] {
+  const squash = (s: string) => s.replace(/\s+/g, " ").trim();
+  const problems: string[] = [];
+  d.evidence.forEach((e, i) => {
+    const result = results.get(e.call_id);
+    if (result === undefined) problems.push(`evidence[${i}] cites ${e.call_id}, which is not a command that ran`);
+    else if (!squash(result).includes(squash(e.quote))) problems.push(`evidence[${i}] is not in ${e.call_id}: ${JSON.stringify(e.quote.slice(0, 80))}`);
+  });
+  return problems;
+}
+
+/** Read a run folder's result, audit log and tool results, as evals/run.ts wrote them. */
+export function readRun(runDir: string): { result: RunResult; audit: AuditEntry[]; results: ToolResults } {
+  const lines = <T>(name: string): T[] => {
+    const path = join(runDir, name);
+    return existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as T) : [];
+  };
+  const result = JSON.parse(readFileSync(join(runDir, "result.json"), "utf8")) as RunResult;
+  const audit = lines<AuditEntry>("audit.jsonl");
+  const ran = new Set(audit.map((a) => a.call_id));
+  const results: ToolResults = new Map();
+  for (const e of lines<{ type: string; call_id?: string; content?: unknown }>("transcript.jsonl")) {
+    if (e.type !== "tool_call" || !e.call_id || !ran.has(e.call_id) || typeof e.content !== "string") continue;
+    const prefix = `call_id: ${e.call_id}\n`;
+    results.set(e.call_id, e.content.startsWith(prefix) ? e.content.slice(prefix.length) : e.content);
+  }
+  return { result, audit, results };
 }
 
 function resourceMatches(r: ExpectedResource, got: { kind: string; name: string }): boolean {
