@@ -32,6 +32,7 @@ export const SUBMIT_SPEC: ToolSpec = {
     "Finish the investigation with your diagnosis. This is the only way to finish. " +
     "The harness checks the diagnosis and tells you what to fix if it is rejected.",
   inputSchema: DIAGNOSIS_JSON_SCHEMA,
+  strict: true,
 };
 
 export function formatExec(r: ExecResult): string {

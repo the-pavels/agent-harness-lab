@@ -136,6 +136,11 @@ function validate(body: Json, betas: string): string | null {
   const thinking = body.thinking as Json | undefined;
   if (thinking && thinking.type !== "adaptive") return `"thinking.type.${String(thinking.type)}" is not supported for this model. Use "thinking.type.adaptive" and "output_config.effort" to control thinking behavior.`;
   if (thinking?.block_binding !== undefined && !betas.split(",").includes("thinking-binding-controls-2026-08-01")) return "thinking.block_binding: requires the thinking-binding-controls-2026-08-01 beta";
+  for (const t of (body.tools as Json[] | undefined) ?? []) {
+    if (t.strict !== true) continue;
+    const problem = strictSchemaProblem(t.input_schema, `tools.${String(t.name)}.input_schema`);
+    if (problem) return problem;
+  }
   const choice = (body.tool_choice as Json | undefined)?.type;
   if (choice === "any" || choice === "tool") return 'tool_choice: type "tool" and "any" are not supported for this model.';
   const messages = body.messages;
@@ -153,6 +158,26 @@ function validate(body: Json, betas: string): string | null {
     if (next.role !== "user" || uses.some((id, k) => leading[k]?.type !== "tool_result" || leading[k]?.tool_use_id !== id)) {
       return `messages.${i + 1}: tool_use ids were found without tool_result blocks immediately after: ${uses.join(", ")}`;
     }
+  }
+  return null;
+}
+
+/** What structured outputs refuse in a strict tool's schema. */
+function strictSchemaProblem(v: unknown, at: string): string | null {
+  if (Array.isArray(v)) {
+    for (const [i, x] of v.entries()) {
+      const p = strictSchemaProblem(x, `${at}.${i}`);
+      if (p) return p;
+    }
+    return null;
+  }
+  if (v === null || typeof v !== "object") return null;
+  const o = v as Json;
+  for (const k of ["minLength", "maxLength", "minimum", "maximum", "multipleOf"]) if (k in o) return `${at}: "${k}" is not supported in strict tool schemas`;
+  if (o.type === "object" && o.additionalProperties !== false) return `${at}: strict tool schemas need "additionalProperties": false on every object`;
+  for (const [k, x] of Object.entries(o)) {
+    const p = strictSchemaProblem(x, `${at}.${k}`);
+    if (p) return p;
   }
   return null;
 }

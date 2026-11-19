@@ -73,7 +73,12 @@ export function buildParams(request: ModelRequest, o: Required<AnthropicOptions>
     max_tokens: o.maxTokens,
     betas: BETAS,
     system: request.system,
-    tools: request.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema as Anthropic.Beta.BetaTool.InputSchema })),
+    tools: request.tools.map((t) => ({
+      name: t.name,
+      description: t.description,
+      input_schema: t.inputSchema as Anthropic.Beta.BetaTool.InputSchema,
+      ...(t.strict ? { strict: true } : {}),
+    })),
     messages: toMessages(request.messages),
     thinking: { type: "adaptive", display: "summarized", block_binding: { prefix_mismatch_behavior: "error" } },
     output_config: { effort: o.effort },

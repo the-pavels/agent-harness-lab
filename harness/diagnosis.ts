@@ -1,6 +1,7 @@
 // The diagnosis: the only way a run ends successfully. One zod definition
 // gives the TypeScript type, the runtime check and the JSON Schema the model
-// sees in the submit_diagnosis tool.
+// sees in the submit_diagnosis tool. The tool is strict, so the API makes the
+// model's input match that schema; the zod check still runs on every submit.
 import { z } from "zod";
 
 export const STATUSES = ["diagnosed", "no_fault_found", "inconclusive"] as const;
@@ -47,7 +48,20 @@ export const Diagnosis = z.object({
     "diagnosed: you found the cause. no_fault_found: you checked the alert's claim and it is not true. " +
       "inconclusive: the tools cannot show the cause, or you ran out of budget.",
   ),
-  category: z.enum(CATEGORIES).nullable().describe("The kind of fault. Null unless status is diagnosed."),
+  // Each category defined, because the names alone leave room for two readings:
+  // a ConfigMap that exists but lacks a setting is not a missing config object.
+  category: z.enum(CATEGORIES).nullable().describe(
+    "The kind of fault. Null unless status is diagnosed. " +
+      "image_pull: the image can't be pulled, so the container never starts. " +
+      "missing_config_object: the container can't be created because a ConfigMap or Secret the pod spec references doesn't exist. " +
+      "app_crash: the container starts, then exits with an error. " +
+      "oom_killed: the container is killed for using more memory than its limit. " +
+      "probe_failure: the app keeps running but fails its liveness or readiness probe. " +
+      "service_selector_mismatch: a Service's selector doesn't match the pods that should serve it. " +
+      "unschedulable: pods stay Pending because no node can take them. " +
+      "storage_unbound: a PersistentVolumeClaim stays unbound, so the pods that mount it can't start. " +
+      "other: a fault none of these describe.",
+  ),
   resource: Resource.nullable().describe("The object at fault. Required when status is diagnosed."),
   summary: z.string().min(1).describe("One or two sentences a person on call can act on. Name the specific cause."),
   evidence: z.array(Evidence).describe("Exact quotes from tool results that support the diagnosis."),
@@ -92,5 +106,12 @@ export function harnessInconclusive(reason: string, checked: string[]): Diagnosi
   };
 }
 
+// Strict tools don't take string length limits (minLength), so they come out of
+// the schema the model sees; zod still enforces them in checkDiagnosis.
+function withoutLengthLimits(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(withoutLengthLimits);
+  if (v === null || typeof v !== "object") return v;
+  return Object.fromEntries(Object.entries(v).filter(([k]) => k !== "minLength" && k !== "maxLength").map(([k, x]) => [k, withoutLengthLimits(x)]));
+}
 const { $schema: _ignored, ...schema } = z.toJSONSchema(Diagnosis);
-export const DIAGNOSIS_JSON_SCHEMA: Record<string, unknown> = schema;
+export const DIAGNOSIS_JSON_SCHEMA = withoutLengthLimits(schema) as Record<string, unknown>;

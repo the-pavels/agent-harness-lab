@@ -14,7 +14,8 @@ export type Message =
   | { role: "assistant"; text: string; toolCalls: ToolCall[]; raw?: unknown }
   | { role: "tool"; results: ToolResult[] };
 
-export type ToolSpec = { name: string; description: string; inputSchema: Record<string, unknown> };
+/** strict: the API makes the model's input match inputSchema (structured outputs). */
+export type ToolSpec = { name: string; description: string; inputSchema: Record<string, unknown>; strict?: boolean };
 
 /**
  * Tokens for one turn. inputTokens is the whole prompt, cached or not; the

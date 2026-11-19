@@ -114,6 +114,15 @@ test("the request has the settings Opus 5.5 needs", () => {
   assert.deepEqual(params.cache_control, { type: "ephemeral" });
   assert.equal(params.tool_choice, undefined, "forced tool choice is rejected on this model");
   assert.equal(params.tools?.[0] && "input_schema" in params.tools[0] && params.tools[0].input_schema.type, "object");
+  assert.equal(params.tools?.[0] && "strict" in params.tools[0] && params.tools[0].strict, true, "submit_diagnosis is strict");
+  assert.doesNotMatch(JSON.stringify(params.tools), /minLength/, "strict schemas take no length limits");
+});
+
+test("the stand-in refuses a strict tool schema the API would refuse", async () => {
+  const { mock, model } = await direct();
+  const bad = { ...SUBMIT_SPEC, inputSchema: { type: "object", properties: { s: { type: "string", minLength: 1 } }, required: ["s"], additionalProperties: false } };
+  await assert.rejects(model.complete({ system: "s", messages: [{ role: "user", content: "hi" }], tools: [bad] }), /minLength/);
+  assert.equal(mock.rejections.length, 1);
 });
 
 test("history converts the same way every time; tool results and a nudge share one user message", () => {
