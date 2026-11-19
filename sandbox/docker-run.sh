@@ -6,6 +6,8 @@
 #   - the investigator kubeconfig, read-only, and nothing else from the repo
 #   - a read-only root filesystem, no capabilities, limited pids and memory
 #   - your uid, so the 0600 kubeconfig is readable on Linux hosts too
+#   - an init process, so stopping the run (Ctrl-C, or Stop on the page)
+#     reaches the harness: Node as PID 1 would ignore SIGTERM and keep going
 #
 #   sandbox/docker-run.sh [--out DIR] [--mount-ro SRC DST] [--entrypoint CMD] -- ARGS...
 set -euo pipefail
@@ -20,7 +22,7 @@ while [ $# -gt 0 ]; do
     *) echo "docker-run.sh: unknown option $1" >&2; exit 2 ;;
   esac
 done
-exec docker run --rm \
+exec docker run --rm --init \
   --network "$SANDBOX_NET" \
   --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop ALL --security-opt no-new-privileges \

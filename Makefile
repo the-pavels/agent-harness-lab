@@ -143,6 +143,10 @@ app: images
 
 viz: images
 	$(KUBECTL) apply -f viz/k8s/viz.yaml
+	@# The tag never changes, so a new image alone doesn't replace the pod.
+	@# Stamp the image's id on the pod template: the pod rolls only when it changed.
+	$(KUBECTL) -n viz patch deployment viz --type merge \
+	  -p "{\"spec\":{\"template\":{\"metadata\":{\"annotations\":{\"shop.test/image-id\":\"$$(docker image inspect -f '{{.Id}}' $(VIZ_IMAGE) | cut -c8-19)\"}}}}}"
 	$(KUBECTL) -n viz rollout status deployment/viz --timeout=120s
 	@echo "topology page: http://127.0.0.1:$(VIZ_PORT)"
 

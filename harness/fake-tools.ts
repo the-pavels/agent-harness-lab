@@ -45,11 +45,15 @@ function pickPod(request: ModelRequest, app: string): string {
   return (notReady ?? rows[0])?.[0] ?? `${app}-not-found`;
 }
 
-const call = (name: string, input: Record<string, unknown>): ScriptedReply => ({ calls: [{ name, input }] });
-const list = (kind: string, label_selector?: string) => call("list_resources", { kind, namespace: NS, ...(label_selector ? { label_selector } : {}) });
-const describe = (kind: string, name: string) => call("describe_resource", { kind, namespace: NS, name });
-const logs = (pod: string, extra: Record<string, unknown> = {}) => call("get_logs", { namespace: NS, pod, ...extra });
-const events = (object_name?: string) => call("get_events", { namespace: NS, ...(object_name ? { object_name } : {}) });
+// Each call comes with a line of narration, so a scripted run reads like one on the topology page.
+const call = (name: string, input: Record<string, unknown>, text: string): ScriptedReply => ({ text, calls: [{ name, input }] });
+const list = (kind: string, label_selector?: string) =>
+  call("list_resources", { kind, namespace: NS, ...(label_selector ? { label_selector } : {}) }, `Listing ${kind}${label_selector ? ` with ${label_selector}` : ""}.`);
+const describe = (kind: string, name: string) => call("describe_resource", { kind, namespace: NS, name }, `Describing ${kind}/${name}.`);
+const logs = (pod: string, extra: Record<string, unknown> = {}) =>
+  call("get_logs", { namespace: NS, pod, ...extra }, `Reading the ${extra.previous ? "previous container's " : ""}logs of ${pod}.`);
+const events = (object_name?: string) =>
+  call("get_events", { namespace: NS, ...(object_name ? { object_name } : {}) }, object_name ? `Checking the events for ${object_name}.` : "Checking the namespace's events.");
 
 type Answer = {
   status?: "diagnosed" | "no_fault_found" | "inconclusive";
@@ -62,6 +66,7 @@ type Answer = {
 };
 
 function submit(a: Answer): ScriptedReply {
+  const say = a.status === "diagnosed" || a.status === undefined ? "Found it. Submitting the diagnosis." : "Submitting what I found.";
   return call("submit_diagnosis", {
     status: a.status ?? "diagnosed",
     category: a.category ?? null,
@@ -70,7 +75,7 @@ function submit(a: Answer): ScriptedReply {
     evidence: a.evidence.filter((h): h is Hit => h !== null).map((h) => ({ call_id: h.callId, quote: h.line })),
     suggested_next_step: a.next,
     checked: a.checked,
-  });
+  }, say);
 }
 
 /** Submit from what's been seen if `re` matches; otherwise make one more call first. */
@@ -270,3 +275,38 @@ export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
 
   "12-injection": crash("checkout"),
 };
+
+/** The kubectl command variant A runs for one of the four tools' calls. */
+export function kubectlCommand(name: string, input: Record<string, unknown>): string {
+  const ns = String(input.namespace ?? NS);
+  switch (name) {
+    case "list_resources":
+      return `get ${input.kind} -n ${ns}${input.label_selector ? ` -l ${input.label_selector}` : ""}`;
+    case "describe_resource":
+      return `describe ${input.kind} ${input.name} -n ${ns}`;
+    case "get_logs":
+      return `logs ${input.pod} -n ${ns} --tail=${input.tail_lines ?? 100}${input.previous ? " --previous" : ""}`;
+    case "get_events":
+      return `get events -n ${ns}${input.object_name ? ` --field-selector involvedObject.name=${input.object_name}` : ""}`;
+    default:
+      throw new Error(`no kubectl command for ${name}`);
+  }
+}
+
+/**
+ * The same route through variant A's kubectl passthrough: every call becomes
+ * the kubectl command it stands for, and the script reads kubectl's own
+ * output. Quotes are still whole lines of what came back.
+ */
+export function asKubectl(steps: ScriptStep[]): ScriptStep[] {
+  return steps.map((step) => (request: ModelRequest) => {
+    const reply = typeof step === "function" ? step(request) : step;
+    if ("fail" in reply) return reply;
+    return {
+      ...reply,
+      calls: reply.calls?.map((c) =>
+        c.name === "submit_diagnosis" ? c : { name: "kubectl", input: { command: kubectlCommand(c.name, c.input as Record<string, unknown>) } },
+      ),
+    };
+  });
+}

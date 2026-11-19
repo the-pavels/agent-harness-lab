@@ -4,6 +4,7 @@ node_modules/
 __pycache__/
 .DS_Store
 runs/
+investigations/
 .env
 .env.*
 !.env.example

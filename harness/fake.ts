@@ -1,7 +1,7 @@
 // A scripted fake model: replays fixed replies, so the loop can be tested
 // without an API key. A step can also be a function of the request, which lets
 // a script quote whatever the cluster really returned.
-import { TOOL_SCRIPTS } from "./fake-tools.ts";
+import { asKubectl, TOOL_SCRIPTS } from "./fake-tools.ts";
 import { ModelApiError, type Model, type ModelReply, type ModelRequest } from "./model.ts";
 
 export type ScriptedReply =
@@ -94,7 +94,14 @@ const PASSTHROUGH_SCRIPTS: Record<string, ScriptStep[]> = {
   ],
 };
 
-export const FAKE_SCRIPTS = { passthrough: PASSTHROUGH_SCRIPTS, tools: TOOL_SCRIPTS } as const;
+// Variant A: scenario 01 is written by hand for kubectl (the model-path checks
+// use it); the rest are the four-tool routes translated to kubectl commands.
+const PASSTHROUGH: Record<string, ScriptStep[]> = {
+  ...Object.fromEntries(Object.entries(TOOL_SCRIPTS).map(([name, steps]) => [name, asKubectl(steps)])),
+  ...PASSTHROUGH_SCRIPTS,
+};
+
+export const FAKE_SCRIPTS = { passthrough: PASSTHROUGH, tools: TOOL_SCRIPTS } as const;
 export type ToolFamily = keyof typeof FAKE_SCRIPTS;
 
 /** The script for a scenario and tool family, or undefined. */

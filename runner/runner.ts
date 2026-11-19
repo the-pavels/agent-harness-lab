@@ -1,26 +1,47 @@
 // Scenario runner for the topology page's buttons.
 //
 // A loopback-only helper on your machine. The page (served from the cluster at
-// 127.0.0.1:8090) calls it to run exactly two things, the same commands you
+// 127.0.0.1:8090) calls it to run exactly three things, the same commands you
 // would type:
 //
 //     make break SCENARIO=<id>     set up one fault scenario
 //     make reset-shop app          restore the healthy shop
+//     make eval SCENARIO=<id> ...  let the harness investigate it, once
 //
 // It uses the project's admin kubeconfig through make, so it is locked down:
 // it listens on 127.0.0.1 only, checks the Host header, and answers only
 // requests whose Origin is the topology page. kubectl and curl send no Origin,
-// so nothing in the cluster can drive it. Scenario ids must match a folder
-// name; nothing from a request reaches a shell. Answer keys (expected.json)
-// are never served.
+// so nothing in the cluster can drive it (and the harness's sandbox can't reach
+// the host at all). Scenario ids must match a folder name, the variant and
+// model come from fixed lists, and nothing from a request reaches a shell.
+//
+// Answer keys (expected.json) are never served as such. Once an investigation
+// has finished, its grade is shown, and the grade's details name the expected
+// answer.
 //
 // Run with `make runner` and leave it in a terminal.
-import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { constants } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import {
+  breakArgv,
+  gatewayKeyState,
+  investigateArgv,
+  isModelChoice,
+  isVariant,
+  MODEL_NAMES,
+  readEvents,
+  readOutcome,
+  resetArgv,
+  SAFE_ID,
+  trialDir,
+  type Argv,
+  type ModelChoice,
+  type Variant,
+} from "./lib.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const PORT = Number(process.env.RUNNER_PORT ?? "8091");
@@ -28,6 +49,8 @@ const VIZ_PORT = process.env.VIZ_PORT ?? "8090";
 const ALLOWED_ORIGINS = new Set([`http://127.0.0.1:${VIZ_PORT}`, `http://localhost:${VIZ_PORT}`]);
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 const JOB_TIMEOUT = Number(process.env.RUNNER_JOB_TIMEOUT ?? "600");
+// Investigations from the page go here, never to runs/ (that's for eval results).
+const INVESTIGATIONS = join(ROOT, "investigations");
 
 const ANSI = /\x1b\[[0-9;]*m/g;
 // Log line fragment -> phase shown on the page. First match wins.
@@ -47,9 +70,10 @@ const PHASES: [string, string][] = [
 
 type Scenario = { id: string; title: string; alert: string };
 type Phase = { name: string; started: number; seconds: number | null };
+type Plan = { variant: Variant; model: ModelChoice };
 type Job = {
   id: number;
-  action: "break" | "reset";
+  action: "break" | "reset" | "investigate";
   scenario: string | null;
   title: string;
   state: "running" | "ready" | "failed";
@@ -62,11 +86,19 @@ type Job = {
   error: string | null;
   log: string[];
   killed?: string;
+  // break: an investigation to start once the scenario is ready
+  then?: Plan;
+  // investigate
+  plan?: Plan;
+  resultsDir?: string;
 };
 
 let job: Job | null = null; // the current or most recent job
+let investigation: Job | null = null; // the most recent investigation, kept after other jobs
 let child: ChildProcess | null = null; // its process, while running
-let nextId = 1;
+// Ids keep growing across restarts of the runner (they start at the current
+// time in seconds), so a page left open never mistakes a new job for an old one.
+let nextId = Math.floor(Date.now() / 1000);
 
 /** id, title and alert of every scenario folder. Never the answer key. */
 function scenarios(): Scenario[] {
@@ -74,7 +106,7 @@ function scenarios(): Scenario[] {
   const out: Scenario[] = [];
   for (const name of readdirSync(base).sort()) {
     const folder = join(base, name);
-    if (!existsSync(join(folder, "kustomization.yaml"))) continue;
+    if (!SAFE_ID.test(name) || !existsSync(join(folder, "kustomization.yaml"))) continue;
     let title = name;
     let alert = "";
     try {
@@ -88,6 +120,47 @@ function scenarios(): Scenario[] {
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// The sandbox and the model gateway, checked in the background (docker is slow
+// to answer, and the page polls often).
+
+const gateway = { checked: 0, sandbox: false, key: "unknown" as "loaded" | "missing" | "unknown" };
+
+function docker(args: string[]): Promise<string | null> {
+  return new Promise((done) => {
+    execFile("docker", args, { timeout: 5000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => done(error ? null : stdout + stderr));
+  });
+}
+
+async function refreshGateway(): Promise<void> {
+  if (Date.now() - gateway.checked < 5000) return;
+  gateway.checked = Date.now();
+  const running = (await docker(["inspect", "-f", "{{.State.Running}}", "harness-egress"]))?.trim() === "true";
+  gateway.sandbox = running;
+  gateway.key = running ? gatewayKeyState((await docker(["logs", "harness-egress"])) ?? "") : "unknown";
+}
+
+// Both models run the harness in the sandbox; Claude also needs the key.
+function modelAvailable(model: ModelChoice): boolean {
+  return gateway.sandbox && (model === "scripted" || gateway.key === "loaded");
+}
+
+function unavailable(model: ModelChoice): string {
+  if (!gateway.sandbox) return "The sandbox isn't running: run make sandbox";
+  return model === "claude" ? "Claude needs the API key: add it to .env and run make sandbox" : "unavailable";
+}
+
+function statusView(): Record<string, unknown> {
+  void refreshGateway();
+  return {
+    sandbox: gateway.sandbox,
+    key: gateway.key === "loaded",
+    models: Object.entries(MODEL_NAMES).map(([id, name]) => ({ id, name, available: modelAvailable(id as ModelChoice) })),
+  };
+}
+
+// ---------------------------------------------------------------------------
 
 const now = () => Math.round(Date.now() / 100) / 10;
 
@@ -108,6 +181,10 @@ function finish(j: Job, state: "ready" | "failed", error: string | null = null):
   console.log(
     `runner: job ${j.id} ${j.action} ${j.scenario ?? ""} -> ${state} in ${(t - j.started).toFixed(0)}s` + (error ? ` (${error})` : ""),
   );
+  if (state === "ready" && j.action === "break" && j.then && j.scenario) {
+    const error = start("investigate", j.scenario, j.then);
+    if (error) console.log(`runner: couldn't start the investigation: ${error}`);
+  }
 }
 
 function kill(proc: ChildProcess, reason?: string): void {
@@ -119,7 +196,19 @@ function kill(proc: ChildProcess, reason?: string): void {
   }
 }
 
-function run(j: Job, argv: string[]): void {
+/** The most specific failure line: our own messages, timeouts, kubectl errors. */
+function failureLine(j: Job, code: number | null): string {
+  // Skip make's "*** [target] Error 1" echoes, which say nothing.
+  const useful = j.log.filter((l) => !l.startsWith("make")).reverse();
+  return (
+    useful.find((l) => l.startsWith("eval: ") || l.startsWith("harness: ")) ??
+    useful.find((l) => l.includes("timed out") || l.includes("did not finish")) ??
+    useful.find((l) => l.toLowerCase().includes("error")) ??
+    `The command exited with code ${code}.`
+  );
+}
+
+function run(j: Job, argv: Argv): void {
   // Its own process group, so we can stop make and everything it started.
   const proc = spawn(argv[0]!, argv.slice(1), { cwd: ROOT, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   child = proc;
@@ -132,7 +221,7 @@ function run(j: Job, argv: string[]): void {
     j.last_line = line;
     const lowered = line.toLowerCase();
     const hit = PHASES.find(([fragment]) => lowered.includes(fragment));
-    if (hit) setPhase(j, hit[1]);
+    if (hit && j.action !== "investigate") setPhase(j, hit[1]);
   };
   createInterface({ input: proc.stdout! }).on("line", onLine);
   createInterface({ input: proc.stderr! }).on("line", onLine);
@@ -143,33 +232,44 @@ function run(j: Job, argv: string[]): void {
     clearTimeout(timer);
     child = null;
     j.exit_code = code ?? (signal ? -constants.signals[signal] : null);
+    if (j.action === "investigate") {
+      // make eval exits 1 when the answer fails its grade: that's a finished
+      // investigation. Without a result, the harness never got to the end.
+      if (j.killed) finish(j, "failed", j.killed);
+      else if (j.resultsDir && readOutcome(j.resultsDir)) finish(j, "ready");
+      else finish(j, "failed", failureLine(j, code));
+      return;
+    }
     if (j.killed) finish(j, "failed", j.killed);
     else if (code === 0) finish(j, "ready");
     else if (signal) finish(j, "failed", `The setup was stopped before it finished (signal ${constants.signals[signal]}).`);
-    else {
-      // The most specific line: our own timeouts, kubectl errors. Skip
-      // make's "*** [target] Error 1" echoes, which say nothing.
-      const useful = j.log.filter((l) => !l.startsWith("make")).reverse();
-      const failure =
-        useful.find((l) => l.includes("timed out") || l.includes("did not finish")) ??
-        useful.find((l) => l.toLowerCase().includes("error"));
-      finish(j, "failed", failure ?? `The setup exited with code ${code}.`);
-    }
+    else finish(j, "failed", failureLine(j, code));
   });
 }
 
 /** Start a job, or return an error string. */
-function start(action: "break" | "reset", scenario: string | null = null): string | null {
+function start(action: Job["action"], scenario: string | null = null, plan?: Plan): string | null {
   if (job?.state === "running") return "busy";
-  let argv: string[];
+  const known = scenarios();
+  const ids = known.map((s) => s.id);
+  let argv: Argv | null;
   let title: string;
+  let resultsDir: string | undefined;
   if (action === "break") {
-    const known = scenarios().find((s) => s.id === scenario);
-    if (!known) return "unknown scenario";
-    argv = ["make", "--no-print-directory", "break", `SCENARIO=${known.id}`];
-    title = known.title;
+    argv = breakArgv(scenario ?? "", ids);
+    if (!argv) return "unknown scenario";
+    title = known.find((s) => s.id === scenario)!.title;
+  } else if (action === "investigate") {
+    if (!plan) return "no plan";
+    if (!modelAvailable(plan.model)) return unavailable(plan.model);
+    const stamp = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
+    resultsDir = join(INVESTIGATIONS, `${stamp}-${nextId}`);
+    argv = investigateArgv({ scenario: scenario ?? "", variant: plan.variant, model: plan.model, resultsDir }, ids);
+    if (!argv) return "unknown scenario";
+    mkdirSync(resultsDir, { recursive: true });
+    title = known.find((s) => s.id === scenario)!.title;
   } else {
-    argv = ["make", "--no-print-directory", "reset-shop", "app"];
+    argv = resetArgv();
     scenario = null;
     title = "Healthy shop";
   }
@@ -187,17 +287,51 @@ function start(action: "break" | "reset", scenario: string | null = null): strin
     last_line: "",
     error: null,
     log: [],
+    ...(action === "break" && plan ? { then: plan } : {}),
+    ...(action === "investigate" ? { plan, resultsDir } : {}),
   };
-  console.log(`runner: job ${job.id} ${action} ${scenario ?? ""}`);
+  if (action === "investigate") {
+    investigation = job;
+    setPhase(job, "Preparing the sandbox");
+  }
+  console.log(`runner: job ${job.id} ${action} ${scenario ?? ""}${plan ? ` (variant ${plan.variant}, ${plan.model})` : ""}`);
   run(job, argv);
   return null;
 }
 
-function jobView(): Record<string, unknown> | null {
-  if (!job) return null;
-  const { log, killed: _killed, ...view } = job;
-  return { ...view, phases: view.phases.map((p) => ({ ...p })), log_tail: log.slice(-25) };
+function planView(plan: Plan | undefined): Record<string, unknown> | null {
+  return plan ? { variant: plan.variant, model: plan.model, model_name: MODEL_NAMES[plan.model] } : null;
 }
+
+function jobView(j: Job | null = job): Record<string, unknown> | null {
+  if (!j) return null;
+  const { log, killed: _killed, resultsDir, then, plan, ...view } = j;
+  if (j.action === "investigate" && j.state === "running" && resultsDir) {
+    const trial = trialDir(resultsDir);
+    if (trial && existsSync(join(trial, "transcript.jsonl"))) setPhase(j, "Investigating");
+    view.phase = j.phase;
+  }
+  return { ...view, phases: j.phases.map((p) => ({ ...p })), log_tail: log.slice(-25), then: planView(then), plan: planView(plan) };
+}
+
+function investigationView(since: number): Record<string, unknown> | null {
+  const j = investigation;
+  if (!j?.resultsDir) return null;
+  const trial = trialDir(j.resultsDir);
+  const { events, total } = trial ? readEvents(join(trial, "transcript.jsonl"), since) : { events: [], total: 0 };
+  const outcome = j.state === "running" ? null : readOutcome(j.resultsDir);
+  return {
+    ...jobView(j),
+    since,
+    total,
+    events,
+    result: outcome?.result ?? null,
+    grade: outcome?.grade ?? null,
+    cost_usd: outcome?.costUsd ?? null,
+  };
+}
+
+// ---------------------------------------------------------------------------
 
 function send(res: ServerResponse, status: number, payload: unknown, origin?: string, extra: Record<string, string> = {}): void {
   const headers: Record<string, string> = { "Cache-Control": "no-store", Vary: "Origin", ...extra };
@@ -228,10 +362,18 @@ async function readBody(req: IncomingMessage, limit = 4096): Promise<string> {
   return body;
 }
 
+function parsePlan(value: unknown): Plan | null | "invalid" {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "object") return "invalid";
+  const { variant, model } = value as { variant?: unknown; model?: unknown };
+  return isVariant(variant) && isModelChoice(model) ? { variant, model } : "invalid";
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const origin = guard(req, res);
   if (!origin) return;
-  const path = req.url ?? "";
+  const url = new URL(req.url ?? "/", "http://runner");
+  const path = url.pathname;
 
   if (req.method === "OPTIONS") {
     return send(res, 204, null, origin, {
@@ -242,7 +384,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
   if (req.method === "GET") {
     if (path === "/api/scenarios") return send(res, 200, { scenarios: scenarios() }, origin);
-    if (path === "/api/job") return send(res, 200, { job: jobView() }, origin);
+    if (path === "/api/job") return send(res, 200, { job: jobView(), status: statusView() }, origin);
+    if (path === "/api/investigation") {
+      const since = Math.max(0, Math.floor(Number(url.searchParams.get("since") ?? "0")) || 0);
+      return send(res, 200, { investigation: investigationView(since) }, origin);
+    }
     return send(res, 404, { error: "not found" }, origin);
   }
   if (req.method !== "POST") return send(res, 405, { error: "method not allowed" }, origin);
@@ -251,18 +397,34 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if ((req.headers["content-type"] ?? "").split(";")[0]!.trim() !== "application/json") {
     return send(res, 415, { error: "expected application/json" }, origin);
   }
-  let body: unknown;
+  let body: Record<string, unknown>;
   try {
-    body = JSON.parse((await readBody(req)) || "{}");
+    const parsed: unknown = JSON.parse((await readBody(req)) || "{}");
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("not an object");
+    body = parsed as Record<string, unknown>;
   } catch {
     return send(res, 400, { error: "invalid JSON" }, origin);
   }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return send(res, 400, { error: "invalid JSON" }, origin);
 
   let error: string | null;
-  if (path === "/api/run") error = start("break", String((body as { scenario?: unknown }).scenario ?? ""));
-  else if (path === "/api/reset") error = start("reset");
-  else return send(res, 404, { error: "not found" }, origin);
+  if (path === "/api/run") {
+    const then = parsePlan(body.investigate);
+    if (then === "invalid") return send(res, 400, { error: "invalid investigation settings" }, origin);
+    await refreshGateway();
+    if (then && !modelAvailable(then.model)) return send(res, 400, { error: unavailable(then.model) }, origin);
+    error = start("break", String(body.scenario ?? ""), then ?? undefined);
+  } else if (path === "/api/investigate") {
+    const plan = parsePlan(body);
+    if (!plan || plan === "invalid") return send(res, 400, { error: "invalid investigation settings" }, origin);
+    await refreshGateway();
+    error = start("investigate", String(body.scenario ?? ""), plan);
+  } else if (path === "/api/reset") {
+    error = start("reset");
+  } else if (path === "/api/cancel") {
+    if (job?.state !== "running" || !child) return send(res, 409, { error: "nothing is running" }, origin);
+    kill(child, job.action === "investigate" ? "Stopped from the page." : "The setup was stopped from the page.");
+    return send(res, 202, { job: jobView() }, origin);
+  } else return send(res, 404, { error: "not found" }, origin);
 
   if (error === "busy") return send(res, 409, { error: "another job is running", job: jobView() }, origin);
   if (error) return send(res, 400, { error }, origin);
@@ -285,4 +447,5 @@ createServer((req, res) => {
 }).listen(PORT, "127.0.0.1", () => {
   console.log(`runner: listening on http://127.0.0.1:${PORT} for the page at http://127.0.0.1:${VIZ_PORT}`);
   console.log("runner: leave this running; Ctrl-C stops it and any job in progress");
+  void refreshGateway();
 });

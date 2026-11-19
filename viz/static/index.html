@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shop topology</title>
+<title>Shop incident simulator</title>
 <style>
   :root {
     --page: #ffffff;
-    --canvas: #f7f7f8;
-    --grid: #e6e6e9;
+    --canvas: #f6f6f8;
+    --grid: #e3e3e8;
     --surface: #ffffff;
     --subtle: #f4f4f5;
     --border: #e4e4e7;
@@ -22,6 +22,12 @@
     --unknown: #a1a1aa;
     --edge: #c4c4ca;
     --accent: #2563eb;
+    --agent: #7c3aed;
+    --agent-soft: color-mix(in srgb, var(--agent) 12%, transparent);
+    --bad-soft: color-mix(in srgb, var(--bad) 9%, transparent);
+    --warn-soft: color-mix(in srgb, var(--warn) 11%, transparent);
+    --ok-soft: color-mix(in srgb, var(--ok) 10%, transparent);
+    --code-bg: #f7f7f9;
     --shadow: 0 1px 2px rgb(16 16 20 / 0.05), 0 1px 3px rgb(16 16 20 / 0.04);
     --shadow-hover: 0 2px 4px rgb(16 16 20 / 0.06), 0 6px 16px rgb(16 16 20 / 0.06);
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif;
@@ -31,7 +37,7 @@
     :root {
       --page: #111113;
       --canvas: #0c0c0e;
-      --grid: #1c1c20;
+      --grid: #1d1d22;
       --surface: #18181b;
       --subtle: #222226;
       --border: #27272a;
@@ -45,6 +51,8 @@
       --unknown: #71717a;
       --edge: #3f3f46;
       --accent: #60a5fa;
+      --agent: #a78bfa;
+      --code-bg: #141417;
       --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
       --shadow-hover: 0 4px 16px rgb(0 0 0 / 0.5);
     }
@@ -61,45 +69,56 @@
     flex-direction: column;
   }
   code, .mono { font-family: var(--mono); font-size: 0.92em; }
+  button { font: inherit; }
 
   /* Header */
   header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 20px;
-    padding: 14px 24px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px;
+    padding: 12px 24px;
     border-bottom: 1px solid var(--border);
     background: var(--page);
   }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg { flex: none; }
   h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-  .scenario { font-weight: 500; padding-left: 20px; border-left: 1px solid var(--border); }
+  h1 span { color: var(--muted); font-weight: 400; }
+  .scenario { font-weight: 500; padding-left: 18px; border-left: 1px solid var(--border); }
   .scenario:empty { display: none; }
   .scenario .num { color: var(--muted); font-weight: 400; }
-  .alert-text { margin: 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--warn); overflow-wrap: anywhere; }
   .context { color: var(--muted); }
   .context code { color: var(--text); }
-  .header-actions { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+  .header-actions { margin-left: auto; display: flex; align-items: center; gap: 16px; }
   .live { display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
 
-  /* Scenarios menu */
+  /* Buttons */
   .btn {
-    display: inline-flex; align-items: center; gap: 6px;
-    height: 30px; padding: 0 9px 0 12px;
-    font: inherit; font-weight: 500; color: var(--text);
-    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px;
-    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 30px; padding: 0 12px;
+    font-weight: 500; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 7px;
+    cursor: pointer; white-space: nowrap;
   }
-  .btn:hover, .btn[aria-expanded="true"] { background: var(--subtle); }
+  .btn.has-caret { padding-right: 9px; }
+  .btn:hover:not(:disabled), .btn[aria-expanded="true"] { background: var(--subtle); }
   .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn:disabled { color: var(--faint); cursor: default; }
   .btn svg { color: var(--muted); }
+  .btn.primary { background: var(--agent); border-color: var(--agent); color: #fff; }
+  .btn.primary svg { color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--agent) 88%, #000); }
+  .btn.primary:disabled { background: var(--subtle); border-color: var(--border); color: var(--faint); }
+  .btn.primary:disabled svg { color: var(--faint); }
+  .btn.small { height: 26px; padding: 0 10px; font-size: 12px; }
+  .btn.danger { color: var(--bad); }
+
+  /* Scenarios menu */
   .menu-wrap { position: relative; }
   .menu {
     position: absolute; right: 0; top: calc(100% + 6px); z-index: 20;
-    width: 340px; max-height: calc(100vh - 80px); overflow: auto;
+    width: 360px; max-height: calc(100vh - 80px); overflow: auto;
     padding: 6px;
     background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-    box-shadow: 0 12px 32px rgb(16 16 20 / 0.12), 0 2px 6px rgb(16 16 20 / 0.06);
+    box-shadow: 0 12px 32px rgb(16 16 20 / 0.14), 0 2px 6px rgb(16 16 20 / 0.06);
   }
   .menu[hidden] { display: none; }
   .menu-head { padding: 8px 10px 10px; }
@@ -108,7 +127,7 @@
   .menu-item {
     display: flex; align-items: center; gap: 10px; width: 100%;
     padding: 7px 10px; border: 0; border-radius: 6px; background: none;
-    font: inherit; color: var(--text); text-align: left; cursor: pointer;
+    color: var(--text); text-align: left; cursor: pointer;
   }
   .menu-item:hover:not(:disabled), .menu-item:focus-visible { background: var(--subtle); outline: none; }
   .menu-item:disabled { color: var(--faint); cursor: default; }
@@ -118,6 +137,8 @@
   .menu-sep { height: 1px; margin: 6px 4px; background: var(--border); }
   .menu-note { padding: 0 10px 10px; }
   .menu-note code { display: block; padding: 6px 8px; border-radius: 6px; background: var(--subtle); }
+  .menu-foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px; color: var(--muted); font-size: 12px; }
+  .menu-foot .agent-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--agent); flex: none; }
 
   /* Job progress */
   .job {
@@ -125,21 +146,21 @@
     max-width: min(520px, calc(100% - 32px));
     display: flex; align-items: flex-start; gap: 10px;
     padding: 10px 14px 10px 12px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
     box-shadow: var(--shadow-hover);
   }
   .job[hidden] { display: none; }
   .job .icon { flex: none; margin-top: 3px; }
   .job .title { font-weight: 500; }
   .job .sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-  .job .link { margin-top: 6px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--accent); cursor: pointer; }
+  .link { margin-top: 6px; padding: 0; border: 0; background: none; font-size: 12px; color: var(--accent); cursor: pointer; }
   .spinner {
     width: 14px; height: 14px; flex: none; border-radius: 50%;
     border: 2px solid var(--border-strong); border-top-color: var(--accent);
     animation: spin 0.8s linear infinite;
   }
+  .spinner.agent { border-top-color: var(--agent); }
   @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
   .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
   .c-ok { background: var(--ok); } .c-warn { background: var(--warn); }
   .c-bad { background: var(--bad); } .c-unknown { background: var(--unknown); }
@@ -147,10 +168,33 @@
   .t-bad { color: var(--bad); } .t-unknown { color: var(--muted); }
 
   /* Layout */
-  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 0; }
-  .stage { position: relative; min-width: 0; min-height: 0; display: flex; }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: 0; }
+  .stage { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+  /* Incident banner */
+  .incident {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 10px 20px;
+    background: linear-gradient(90deg, var(--bad-soft), transparent 70%), var(--page);
+    border-bottom: 1px solid color-mix(in srgb, var(--bad) 25%, var(--border));
+  }
+  .incident[hidden] { display: none; }
+  .incident.resolved { background: linear-gradient(90deg, var(--agent-soft), transparent 70%), var(--page); border-bottom-color: var(--border); }
+  .siren { position: relative; width: 10px; height: 10px; flex: none; }
+  .siren::before, .siren::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--bad); }
+  .siren::after { animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
+  .incident.resolved .siren::before, .incident.resolved .siren::after { background: var(--agent); }
+  .incident.resolved .siren::after { animation: none; }
+  @keyframes ping { 75%, 100% { transform: scale(2.6); opacity: 0; } }
+  .incident .label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--bad); }
+  .incident.resolved .label { color: var(--agent); }
+  .incident .text { flex: 1; min-width: 200px; font-weight: 500; overflow-wrap: anywhere; }
+  .incident .when { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .incident .side { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+
+  .canvas-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
   #canvas {
-    flex: 1;
+    position: relative; flex: 1; min-width: 0; min-height: 0;
     display: flex;
     overflow: auto;
     background-color: var(--canvas);
@@ -158,15 +202,17 @@
     background-size: 18px 18px;
   }
   #graph { position: relative; margin: auto; flex: none; }
-  #graph svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+  #graph > svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
   .legend {
     position: absolute; left: 16px; bottom: 14px;
-    display: flex; gap: 16px;
-    padding: 6px 2px;
+    display: flex; flex-wrap: wrap; gap: 16px;
+    padding: 6px 10px;
     color: var(--muted); font-size: 12px;
     background: color-mix(in srgb, var(--canvas) 85%, transparent);
+    border-radius: 8px;
   }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .agent-key { width: 9px; height: 9px; border-radius: 3px; border: 2px solid var(--agent); }
   .empty { padding: 96px 24px; text-align: center; color: var(--muted); }
   .empty h2 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--text); }
 
@@ -175,18 +221,28 @@
     position: absolute; top: 0; left: 0; width: 220px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 11px;
     padding: 12px 14px 12px;
     box-shadow: var(--shadow);
     cursor: pointer;
-    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
   }
+  .node::before {
+    content: ""; position: absolute; left: 14px; right: 14px; top: -1px; height: 2px; border-radius: 0 0 2px 2px;
+    background: transparent;
+  }
+  .node.h-warn::before { background: var(--warn); }
+  .node.h-bad::before { background: var(--bad); }
   .node:hover { box-shadow: var(--shadow-hover); border-color: var(--border-strong); }
   .node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .node.h-warn { border-color: color-mix(in srgb, var(--warn) 50%, var(--border)); }
-  .node.h-bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--border)); }
-  .node.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent), var(--shadow); }
-  .node.ghost { border-style: dashed; cursor: default; box-shadow: none; background: transparent; }
+  .node.h-bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--border)); animation: alarm 2.4s ease-in-out infinite; }
+  @keyframes alarm {
+    0%, 100% { box-shadow: var(--shadow), 0 0 0 0 color-mix(in srgb, var(--bad) 0%, transparent); }
+    50% { box-shadow: var(--shadow), 0 0 0 6px color-mix(in srgb, var(--bad) 13%, transparent); }
+  }
+  .node.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent), var(--shadow); animation: none; }
+  .node.ghost { border-style: dashed; cursor: default; box-shadow: none; background: transparent; animation: none; }
   .node-top { display: flex; align-items: baseline; gap: 8px; }
   .node-name { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
   .node-kind { margin-left: auto; color: var(--faint); font-size: 12px; }
@@ -209,16 +265,56 @@
   .meta dd { margin: 0; overflow-wrap: anywhere; }
   .meta dd.t-bad { color: var(--bad); }
 
-  /* Edges */
+  /* The investigator on the graph */
+  .node.visited { border-color: color-mix(in srgb, var(--agent) 40%, var(--border)); }
+  .node.looking {
+    border-color: var(--agent); animation: none;
+    box-shadow: 0 0 0 4px var(--agent-soft), 0 8px 24px color-mix(in srgb, var(--agent) 18%, transparent);
+  }
+  .node.culprit {
+    border-color: var(--bad); animation: none;
+    box-shadow: 0 0 0 4px var(--bad-soft), 0 8px 24px color-mix(in srgb, var(--bad) 16%, transparent);
+  }
+  .agent-badge {
+    position: absolute; top: -11px; right: 12px;
+    display: inline-flex; align-items: center; gap: 4px;
+    height: 20px; padding: 0 8px 0 6px; border-radius: 10px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+    color: var(--agent); background: var(--surface); border: 1px solid color-mix(in srgb, var(--agent) 45%, var(--border));
+  }
+  .agent-badge svg { flex: none; display: block; }
+  .node.looking .agent-badge { color: #fff; background: var(--agent); border-color: var(--agent); }
+  .node.culprit .agent-badge { color: #fff; background: var(--bad); border-color: var(--bad); }
+  .node.looking .agent-badge svg { animation: peek 1.2s ease-in-out infinite; }
+  @keyframes peek { 50% { transform: translateX(2px) rotate(-8deg); } }
+
+  /* Edges and traffic */
   .edge { fill: none; stroke-width: 1.5; }
   .edge.e-ok { stroke: var(--edge); }
   .edge.e-bad { stroke: var(--bad); stroke-dasharray: 4 4; }
   .arrow-ok { fill: var(--edge); } .arrow-bad { fill: var(--bad); }
+  .flow-ok { fill: color-mix(in srgb, var(--ok) 75%, var(--edge)); }
+  .flow-bad { fill: var(--bad); }
 
   /* Sidebar */
-  aside { border-left: 1px solid var(--border); background: var(--page); overflow: auto; }
-  aside section { padding: 18px 20px; }
-  aside section + section { border-top: 1px solid var(--border); }
+  aside { border-left: 1px solid var(--border); background: var(--page); display: flex; flex-direction: column; min-height: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--border); flex: none; }
+  .tab {
+    position: relative; display: inline-flex; align-items: center; gap: 6px;
+    height: 42px; padding: 0 10px; border: 0; background: none; color: var(--muted); font-weight: 500; cursor: pointer;
+  }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { color: var(--text); }
+  .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--text); }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 6px; }
+  .tab .count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--subtle); color: var(--muted); font-size: 11px; display: inline-grid; place-items: center; }
+  .tab .count.bad { background: var(--bad-soft); color: var(--bad); }
+  .tab .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--agent); animation: blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: 0.25; } }
+  .panel { flex: 1; overflow: auto; min-height: 0; }
+  .panel[hidden] { display: none; }
+  .panel > section { padding: 18px 20px; }
+  .panel > section + section { border-top: 1px solid var(--border); }
   aside h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
   aside h2 .count { color: var(--muted); font-weight: 400; }
   .hint { margin: 0; color: var(--muted); }
@@ -256,26 +352,148 @@
   }
   .footnote { color: var(--muted); font-size: 12px; line-height: 1.55; }
   .footnote p { margin: 0; }
+  .footnote p + p { margin-top: 8px; }
 
-  @media (max-width: 900px) {
+  /* Investigator controls */
+  .controls { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px 12px; }
+  .controls .lbl { color: var(--muted); }
+  .controls > .seg { justify-self: start; }
+  .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--subtle); border: 1px solid var(--border); }
+  .seg button {
+    min-width: 40px; height: 26px; padding: 0 10px; border: 0; border-radius: 6px;
+    background: none; color: var(--muted); font-weight: 600; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .seg button:focus-visible { outline: 2px solid var(--accent); }
+  .seg-note { grid-column: 2; margin-top: -4px; color: var(--muted); font-size: 12px; }
+  select {
+    height: 30px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 7px;
+    background: var(--surface); color: var(--text); font: inherit; max-width: 100%;
+  }
+  .check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .check input { accent-color: var(--agent); margin: 0; }
+  .ctl-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+  .ctl-note { color: var(--muted); font-size: 12px; }
+  .ctl-note.cost { color: var(--warn); }
+
+  /* Investigation */
+  .run-head { display: flex; align-items: center; gap: 10px; }
+  .run-head .title { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .run-meta { margin-top: 4px; color: var(--muted); font-size: 12px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px;
+    font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--subtle); color: var(--muted);
+  }
+  .chip.agent { background: var(--agent-soft); color: var(--agent); }
+  .chip.ok { background: var(--ok-soft); color: var(--ok); }
+  .chip.bad { background: var(--bad-soft); color: var(--bad); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .chip.plain { font-weight: 500; }
+
+  .timeline { list-style: none; margin: 16px 0 0; padding: 0; position: relative; }
+  .timeline::before { content: ""; position: absolute; left: 11px; top: 6px; bottom: 6px; width: 1px; background: var(--border); }
+  .tl { position: relative; padding: 0 0 14px 34px; animation: appear 0.35s ease-out; }
+  @keyframes appear { from { opacity: 0; transform: translateY(4px); } }
+  .tl-icon {
+    position: absolute; left: 0; top: 0; width: 23px; height: 23px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+  }
+  .tl-icon.agent { border-color: color-mix(in srgb, var(--agent) 50%, var(--border)); color: var(--agent); }
+  .tl-icon.bad { border-color: color-mix(in srgb, var(--bad) 50%, var(--border)); color: var(--bad); }
+  .tl-icon.ok { border-color: color-mix(in srgb, var(--ok) 50%, var(--border)); color: var(--ok); }
+  .tl-icon.warn { border-color: color-mix(in srgb, var(--warn) 50%, var(--border)); color: var(--warn); }
+  .tl-small { color: var(--muted); padding-top: 2px; font-size: 12px; }
+  .say { padding-top: 2px; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .say .who { display: block; color: var(--agent); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+  details.think > summary, details.call > summary { list-style: none; cursor: pointer; }
+  details.think > summary::-webkit-details-marker, details.call > summary::-webkit-details-marker { display: none; }
+  details.think > summary { color: var(--muted); font-size: 12px; padding-top: 3px; }
+  details.think > summary::before { content: "▸ "; }
+  details.think[open] > summary::before { content: "▾ "; }
+  details.think > div { margin-top: 4px; padding: 8px 10px; border-left: 2px solid var(--agent-soft); color: var(--muted); font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; }
+  details.call {
+    border: 1px solid var(--border); border-radius: 9px; background: var(--surface);
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  details.call > summary { display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px; border-radius: 9px; }
+  details.call > summary:hover { background: var(--subtle); }
+  details.call > summary:focus-visible { outline: 2px solid var(--accent); }
+  details.call.flash { border-color: var(--agent); box-shadow: 0 0 0 3px var(--agent-soft); }
+  .cid { flex: none; margin-top: 1px; font: 600 11px var(--mono); color: var(--agent); background: var(--agent-soft); padding: 1px 5px; border-radius: 4px; }
+  .call-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .call-title code { font-size: 12px; }
+  .call-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; color: var(--faint); font-size: 11px; white-space: nowrap; }
+  .call-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .call-chips .chip { height: 18px; font-size: 11px; padding: 0 6px; }
+  pre.out {
+    margin: 0; padding: 10px 12px; max-height: 280px; overflow: auto;
+    border-top: 1px solid var(--border); background: var(--code-bg); border-radius: 0 0 9px 9px;
+    font: 11.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  pre.out mark { background: color-mix(in srgb, var(--agent) 22%, transparent); color: inherit; border-radius: 2px; }
+  .box { padding: 9px 11px; border-radius: 9px; overflow-wrap: anywhere; }
+  .box.bad { background: var(--bad-soft); }
+  .box.warn { background: var(--warn-soft); }
+  .box strong { display: block; margin-bottom: 2px; }
+  .box ul { margin: 4px 0 0; padding-left: 18px; }
+
+  .verdict {
+    margin: 4px 0 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    background: var(--surface); box-shadow: var(--shadow);
+    animation: appear 0.45s ease-out;
+  }
+  .verdict .v-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .verdict .v-head.diagnosed { background: linear-gradient(90deg, var(--agent-soft), transparent); }
+  .verdict .v-head strong { font-size: 14px; }
+  .verdict .v-body { padding: 12px 14px; display: grid; gap: 12px; }
+  .verdict .v-label { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 3px; }
+  .verdict .root { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .quote {
+    display: flex; gap: 8px; align-items: flex-start; width: 100%; text-align: left;
+    padding: 6px 8px; margin-top: 4px; border: 0; border-left: 2px solid var(--agent); border-radius: 0 6px 6px 0;
+    background: var(--subtle); color: var(--text); cursor: pointer;
+  }
+  .quote:hover { background: var(--agent-soft); }
+  .quote code { flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11.5px; }
+  .quote .cid { margin-top: 0; }
+  .verdict .v-foot { padding: 10px 14px; border-top: 1px solid var(--border); background: var(--subtle); display: grid; gap: 8px; font-size: 12px; }
+  .grade { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .grade ul { margin: 2px 0 0; padding-left: 18px; color: var(--muted); width: 100%; }
+  .stats { color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .welcome { text-align: center; padding: 28px 12px 8px; color: var(--muted); }
+  .welcome svg { color: var(--agent); }
+  .welcome h3 { margin: 10px 0 4px; color: var(--text); }
+  .welcome ol { text-align: left; margin: 14px auto 0; padding-left: 20px; max-width: 300px; }
+  .welcome li + li { margin-top: 4px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flow { display: none; }
+    .node.h-bad, .siren::after, .tab .pulse, .tl, .verdict, .node.looking .agent-badge svg { animation: none; }
+    .spinner { animation-duration: 2.4s; }
+  }
+  @media (max-width: 960px) {
     header { padding: 12px 16px; }
     .header-actions { margin-left: 0; }
-    .menu { right: auto; left: 0; width: min(340px, calc(100vw - 32px)); }
-    main { grid-template-columns: 1fr; grid-template-rows: minmax(440px, 1fr) auto; }
+    .menu { right: auto; left: 0; width: min(360px, calc(100vw - 32px)); }
+    main { grid-template-columns: 1fr; grid-template-rows: minmax(460px, 1fr) auto; }
     aside { border-left: 0; border-top: 1px solid var(--border); }
-    aside section { padding: 16px; }
+    .panel { max-height: none; }
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>Shop topology</h1>
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="6" fill="var(--agent)"/><circle cx="9.5" cy="9.5" r="4" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M12.5 12.5l4 4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <h1>Shop <span>· incident simulator</span></h1>
+  </div>
   <span class="scenario" id="scenario"></span>
   <span class="context" id="context"></span>
   <div class="header-actions">
     <span class="live" id="live" role="status"><i class="dot c-unknown"></i>Connecting</span>
     <div class="menu-wrap">
-      <button type="button" class="btn" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+      <button type="button" class="btn has-caret" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
         Scenarios
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
@@ -285,35 +503,54 @@
 </header>
 <main>
   <div class="stage">
-    <div class="job" id="job" role="status" aria-live="polite" hidden></div>
-    <div id="canvas"><div id="graph"></div></div>
+    <div class="incident" id="incident" role="status" aria-live="polite" hidden></div>
+    <div class="canvas-wrap">
+      <div class="job" id="job" role="status" aria-live="polite" hidden></div>
+      <div id="canvas"><div id="graph"></div></div>
+    </div>
     <div class="legend" aria-label="Legend">
       <span><i class="dot c-ok"></i>Healthy</span>
       <span><i class="dot c-warn"></i>Degraded</span>
       <span><i class="dot c-bad"></i>Down</span>
+      <span><i class="agent-key"></i>Investigator looked here</span>
     </div>
   </div>
   <aside>
-    <section id="alert" hidden>
-      <h2>Alert</h2>
-      <p class="alert-text" id="alert-text"></p>
-    </section>
-    <section id="details"></section>
-    <section>
-      <h2 id="events-title">Warning events</h2>
-      <ul class="events" id="events"></ul>
-    </section>
-    <section class="footnote">
-      <p>A read-only view of the namespace through the Kubernetes API, refreshed every two seconds.
-      Arrows follow each workload's <code>shop.test/depends-on</code> annotation and turn red when the
-      target's Service has no ready endpoints.</p>
-    </section>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab" role="tab" id="tab-investigation" data-tab="investigation" aria-controls="panel-investigation">Investigation</button>
+      <button type="button" class="tab" role="tab" id="tab-workload" data-tab="workload" aria-controls="panel-workload">Workload</button>
+      <button type="button" class="tab" role="tab" id="tab-events" data-tab="events" aria-controls="panel-events">Events</button>
+    </div>
+    <div class="panel" id="panel-investigation" role="tabpanel" aria-labelledby="tab-investigation">
+      <section id="controls"></section>
+      <section id="run">
+        <div id="run-head"></div>
+        <ol class="timeline" id="timeline"></ol>
+        <div id="verdict"></div>
+      </section>
+    </div>
+    <div class="panel" id="panel-workload" role="tabpanel" aria-labelledby="tab-workload" hidden>
+      <section id="details"></section>
+    </div>
+    <div class="panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden>
+      <section>
+        <h2 id="events-title">Warning events</h2>
+        <ul class="events" id="events"></ul>
+      </section>
+      <section class="footnote">
+        <p>A read-only view of the namespace through the Kubernetes API, refreshed every two seconds.
+        Arrows follow each workload's <code>shop.test/depends-on</code> annotation and turn red when the
+        target's Service has no ready endpoints.</p>
+        <p>The moving dots only illustrate each arrow's state; the page doesn't measure traffic.</p>
+      </section>
+    </div>
   </aside>
 </main>
 <script>
 const LABEL = { ok: "Healthy", warn: "Degraded", bad: "Down", unknown: "Unknown" };
-const CARD_W = 220, GAP_X = 72, GAP_Y = 20, PAD = 24;
+const CARD_W = 220, GAP_X = 72, GAP_Y = 22, PAD = 28;
 const MIN_ZOOM = 0.7; // below this, scroll instead of shrinking further
+const REVEAL_MS = 650; // scripted runs finish in a blink; the page plays them back at this pace
 
 let state = null;
 let fetchFailed = false;
@@ -328,16 +565,48 @@ let freshAt = 0;
 // The scenario runner is an optional helper on the same machine (make runner).
 // Without it the page is a read-only view and the menu says how to start it.
 const RUNNER = `${location.protocol}//${location.hostname}:8091`;
-const runner = { up: false, scenarios: [], job: null };
+const runner = { up: false, scenarios: [], job: null, status: null };
 let menuOpen = false;
 let lastMenuHtml = "";
 let dismissedJob = null;
+
+const store = {
+  get(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} },
+};
 try { dismissedJob = Number(sessionStorage.getItem("dismissedJob")) || null; } catch {}
+const prefs = { variant: store.get("variant", "C"), model: store.get("model", null), auto: store.get("auto", true) };
+let tab = "investigation";
+
+// The investigation the page shows: events arrive from the runner and are
+// revealed one at a time, so the graph and the timeline move together.
+const inv = { id: null, view: null, events: [], shown: 0, polling: false, timer: null };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const selectorText = (sel) => Object.entries(sel || {}).map(([k, v]) => `${k}=${v}`).join(", ") || "none";
+const clock = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const kchars = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `${n}`);
+const scenarioName = (id, title) => {
+  const n = parseInt(id, 10);
+  return `${Number.isNaN(n) ? "Scenario" : `Scenario ${n}`}: ${title}`;
+};
+
+const ICON = {
+  search: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="5" cy="5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.6 7.6l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  list: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3h8M2 6h8M2 9h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  doc: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5h4l2 2v7H3z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M4.5 6h3M4.5 8h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+  logs: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3l2 2-2 2M5.5 8.5H10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  bell: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.5V5.5a3 3 0 016 0v3l1 1H2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M5 11h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`,
+  term: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="2" width="10" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M3.5 5l1.5 1.2-1.5 1.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  spark: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v3M6 8v3M1 6h3M8 6h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  check: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.3l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  cross: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  bang: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.5v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="6" cy="9.5" r="0.9" fill="currentColor"/></svg>`,
+  play: `<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" fill="currentColor"/></svg>`,
+  flag: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 11V1.5M2.5 2h6.5l-1.5 2.5L9 7H2.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+};
 
 function ago(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -369,21 +638,33 @@ function render() {
   renderHeader();
   renderGraph();
   renderSide();
+  renderIncident();
+  renderControls();
+}
+
+const activeScenario = () => (state?.scenario?.id ? state.scenario : null);
+
+/** The shown investigation, if it is about the cluster as it is now: same scenario, and no setup or restore since. */
+function currentInvestigation() {
+  const v = inv.view;
+  const sc = activeScenario();
+  if (!v || !sc || v.scenario !== sc.id) return null;
+  const j = runner.job;
+  if (j && j.action !== "investigate" && j.id > v.id) return null;
+  return v;
 }
 
 function renderHeader() {
-  const sc = state?.scenario;
+  const sc = activeScenario();
   const num = sc ? parseInt(sc.id, 10) : NaN;
   // After a failed setup the shop is in an unknown state, whatever the old
   // label says, so say that instead.
-  const failed = runner.up && runner.job?.state === "failed" ? runner.job : null;
+  const failed = runner.up && runner.job?.state === "failed" && runner.job.action !== "investigate" ? runner.job : null;
   $("scenario").innerHTML = failed
     ? `<span class="t-bad">Setup failed</span> <span class="num">· ${esc(failed.action === "reset" ? "Restoring the shop" : scenarioName(failed.scenario, failed.title))}</span>`
     : sc
       ? `<span class="num">${Number.isNaN(num) ? "Scenario:" : `Scenario ${num}:`}</span> ${esc(sc.title || sc.id)}`
       : "";
-  $("alert").hidden = !sc?.alert;
-  $("alert-text").textContent = sc?.alert ?? "";
 
   const ns = state?.namespace ? `Namespace <code>${esc(state.namespace)}</code>` : "";
   let summary = "";
@@ -415,6 +696,9 @@ function renderHeader() {
       : `<i class="dot c-ok"></i>Live, updated ${ago(age)}`;
   }
 }
+
+// ---------------------------------------------------------------------------
+// The graph
 
 // Columns by longest path from the entry points, so callers sit left of what they call.
 function layout(nodes, edges) {
@@ -487,6 +771,18 @@ function emptyGraph(title, text) {
   graph.innerHTML = `<div class="empty"><h2>${esc(title)}</h2>${esc(text)}</div>`;
 }
 
+// Dots along each arrow. A healthy arrow carries a steady stream; a failing
+// one sends dots that die halfway. Illustration only: nothing is measured.
+function flows(e, i) {
+  if (e.state === "ok") {
+    return [0, 1, 2].map((k) => `<circle class="flow flow-ok" r="2.4"><animateMotion dur="2.7s" begin="${(-k * 0.9).toFixed(1)}s" repeatCount="indefinite"><mpath href="#edge-${i}"/></animateMotion></circle>`).join("");
+  }
+  return [0, 1].map((k) => `<circle class="flow flow-bad" r="2.6" opacity="0">
+      <animateMotion dur="2.2s" begin="${(-k * 1.1).toFixed(1)}s" repeatCount="indefinite" keyPoints="0;0.5" keyTimes="0;1" calcMode="linear"><mpath href="#edge-${i}"/></animateMotion>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.75;1" dur="2.2s" begin="${(-k * 1.1).toFixed(1)}s" repeatCount="indefinite"/>
+    </circle>`).join("");
+}
+
 function renderGraph() {
   const graph = $("graph");
   if (!state?.ok) {
@@ -542,7 +838,7 @@ function renderGraph() {
     const sorted = [...list].sort((a, b) => pos.get(other(a)).y - pos.get(other(b)).y);
     return p.y + (p.h * (sorted.indexOf(e) + 1)) / (sorted.length + 1);
   };
-  const paths = state.edges.map((e) => {
+  const paths = state.edges.map((e, i) => {
     const a = pos.get(e.from), b = pos.get(e.to);
     if (!a || !b) return "";
     const x1 = a.x + CARD_W, x2 = b.x - 6;
@@ -551,20 +847,140 @@ function renderGraph() {
     const dx = Math.max(30, (x2 - x1) / 2);
     // A failing edge has no text label: the target card already says why.
     const d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
-    return `<path class="edge e-${e.state}" d="${d}" marker-end="url(#arrow-${e.state})"></path>`;
+    return `<path id="edge-${i}" class="edge e-${e.state}" d="${d}" marker-end="url(#arrow-${e.state})"></path>${flows(e, i)}`;
   }).join("");
   graph.insertAdjacentHTML("afterbegin", `<svg width="${W}" height="${H}" aria-hidden="true">
     <defs>
       <marker id="arrow-ok" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="arrow-ok" d="M0,1 L9,5 L0,9 z"/></marker>
       <marker id="arrow-bad" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="arrow-bad" d="M0,1 L9,5 L0,9 z"/></marker>
     </defs>${paths}</svg>`);
+  markGraph();
 }
+
+// Which workload a name from a tool call or a diagnosis points at: the
+// workload itself, one of its pods or ReplicaSets (name prefix), its Service
+// or its volume claim.
+function workloadOf(token) {
+  if (!state?.ok || !token) return null;
+  const t = String(token).toLowerCase();
+  let best = null;
+  for (const w of state.workloads) {
+    if (t === w.name) return w.name;
+    if (w.services.some((s) => s.name === t) || w.claims.some((c) => c.name === t)) return w.name;
+    if (t.startsWith(`${w.name}-`) && (!best || w.name.length > best.length)) best = w.name;
+  }
+  return best;
+}
+
+function targetsOf(event) {
+  const input = event?.input ?? {};
+  const text = typeof input === "object" ? Object.values(input).filter((v) => typeof v === "string").join(" ") : String(input);
+  const found = new Set();
+  text.split(/[\s=/,:]+/).forEach((tok) => { const w = workloadOf(tok); if (w) found.add(w); });
+  return found;
+}
+
+// Classes and badges on the cards for what the investigator did, up to the
+// last revealed event: where it is looking now, where it has looked, and
+// what it blamed.
+function agentMarks() {
+  const marks = { looking: new Set(), visits: new Map(), culprit: null };
+  if (!inv.view) return marks;
+  const shown = inv.events.slice(0, inv.shown);
+  const running = inv.view.state === "running" || inv.shown < inv.events.length;
+  let last = null;
+  shown.forEach((e) => {
+    if (e.type !== "tool_call") return;
+    const ts = targetsOf(e);
+    ts.forEach((w) => marks.visits.set(w, (marks.visits.get(w) ?? 0) + 1));
+    last = ts;
+  });
+  if (running && last) marks.looking = last;
+  const end = shown.find((e) => e.type === "run_end");
+  const r = end?.diagnosis?.resource;
+  if (end && end.diagnosis?.status === "diagnosed" && r) marks.culprit = workloadOf(r.name);
+  return marks;
+}
+
+function markGraph() {
+  const m = currentInvestigation() ? agentMarks() : { looking: new Set(), visits: new Map(), culprit: null };
+  $("graph").querySelectorAll(".node:not(.ghost)").forEach((el) => {
+    const name = el.dataset.name;
+    const visits = m.visits.get(name) ?? 0;
+    const looking = m.looking.has(name);
+    const culprit = m.culprit === name;
+    el.classList.toggle("visited", visits > 0);
+    el.classList.toggle("looking", looking);
+    el.classList.toggle("culprit", culprit);
+    let badge = el.querySelector(".agent-badge");
+    const html = culprit
+      ? `${ICON.flag}Root cause`
+      : looking ? `${ICON.search}Looking`
+      : visits ? `${ICON.search}${plural(visits, "look")}` : "";
+    if (!html) { badge?.remove(); return; }
+    if (!badge) { badge = document.createElement("span"); badge.className = "agent-badge"; el.append(badge); }
+    if (badge.innerHTML !== html) badge.innerHTML = html;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The incident banner
+
+function renderIncident() {
+  const el = $("incident");
+  const sc = activeScenario();
+  if (!sc?.alert) { el.hidden = true; return; }
+  const v = currentInvestigation();
+  const playing = v && (v.state === "running" || inv.shown < inv.events.length);
+  const end = v ? inv.events.slice(0, inv.shown).find((e) => e.type === "run_end") : null;
+  let side = "";
+  if (playing) {
+    side = `<span class="spinner agent" aria-hidden="true"></span><span>Investigating · ${clock((v.finished ?? Date.now() / 1000) - v.started)}</span>`;
+  } else if (end) {
+    const d = end.diagnosis;
+    const label = d.status === "diagnosed" ? `Diagnosed: ${d.category}` : d.status === "no_fault_found" ? "No fault found" : "Inconclusive";
+    const grade = v.grade ? `<span class="chip ${v.grade.pass ? "ok" : "bad"}">${v.grade.pass ? "Correct" : "Wrong"}</span>` : "";
+    side = `<span class="chip agent">${esc(label)}</span>${grade}<button type="button" class="btn small" data-open-tab="investigation">Details</button>`;
+  } else if (v?.state === "failed") {
+    side = `<span class="chip bad">Investigation failed</span><button type="button" class="btn small" data-open-tab="investigation">Details</button>`;
+  } else {
+    side = `<button type="button" class="btn primary small" data-investigate${canInvestigate() ? "" : " disabled"}>${ICON.play}Investigate</button>`;
+  }
+  const resolved = Boolean(end) && !playing;
+  const html = `<span class="siren" aria-hidden="true"></span>
+    <span class="label">${resolved ? "Investigated" : "Alert firing"}</span>
+    <span class="text">${esc(sc.alert)}</span>
+    <span class="side">${side}</span>`;
+  el.classList.toggle("resolved", resolved);
+  if (el.innerHTML !== html) el.innerHTML = html;
+  el.hidden = false;
+}
+
+$("incident").addEventListener("click", (ev) => {
+  if (ev.target.closest("[data-investigate]:not(:disabled)")) investigateNow();
+  const t = ev.target.closest("[data-open-tab]")?.dataset.openTab;
+  if (t) showTab(t);
+});
+
+// ---------------------------------------------------------------------------
+// Side panel
+
+function showTab(name) {
+  tab = name;
+  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+  ["investigation", "workload", "events"].forEach((t) => { $(`panel-${t}`).hidden = t !== name; });
+}
+document.querySelector(".tabs").addEventListener("click", (ev) => {
+  const t = ev.target.closest(".tab")?.dataset.tab;
+  if (t) showTab(t);
+});
 
 function renderSide() {
   const w = state?.ok ? state.workloads.find((x) => x.name === selected) : null;
   const details = $("details");
+  $("tab-workload").innerHTML = w ? `Workload <span class="count${w.health === "ok" ? "" : " bad"}">${esc(w.name)}</span>` : "Workload";
   if (!w) {
-    details.innerHTML = `<h2>Details</h2><p class="hint">Select a workload to see its pods, image and events.</p>`;
+    details.innerHTML = `<h2>Workload</h2><p class="hint">Select a card on the graph to see its pods, image and events.</p>`;
   } else {
     const pods = w.pods.map((p) => {
       const sub = [p.node ?? "Not scheduled", plural(p.restarts, "restart"), p.last_exit && `last exit ${p.last_exit}`]
@@ -578,6 +994,7 @@ function renderSide() {
     const services = w.services
       .map((s) => `${s.name}:${s.ports.join(",")}, selector ${selectorText(s.selector)}`)
       .join("; ") || "None";
+    const events = state.events.filter((e) => e.workload === w.name);
     details.innerHTML = `
       <div class="detail-head">
         <span class="name">${esc(w.name)}</span><span class="kind">${esc(w.kind)}</span>
@@ -593,24 +1010,343 @@ function renderSide() {
         <dt>Service</dt><dd>${esc(services)}</dd>
       </dl>
       <h3>Pods</h3>
-      ${pods || `<p class="hint">No pods.</p>`}`;
+      ${pods || `<p class="hint">No pods.</p>`}
+      <h3>Warning events</h3>
+      ${events.length ? `<ul class="events">${events.map(eventItem).join("")}</ul>` : `<p class="hint">No warnings for ${esc(w.name)}.</p>`}`;
     $("close").onclick = () => select(null);
   }
 
-  const events = (state?.ok ? state.events : []).filter((e) => !w || e.workload === w.name);
+  const events = state?.ok ? state.events : [];
+  $("tab-events").innerHTML = `Events${events.length ? ` <span class="count bad">${events.length}</span>` : ""}`;
   $("events-title").innerHTML = `Warning events${events.length ? ` <span class="count">${events.length}</span>` : ""}`;
   $("events").innerHTML = events.length
-    ? events.map((e) => `<li>
-        <div class="ev-head"><span class="ev-reason">${esc(e.reason)}</span><span class="ev-when">${esc(agoIso(e.time))}</span></div>
-        <div class="ev-obj"><span class="mono">${esc(`${(e.kind || "").toLowerCase()}/${e.object}`)}</span>${e.count > 1 ? ` · ${e.count} times` : ""}</div>
-        <div class="ev-msg">${esc(e.message)}</div>
-      </li>`).join("")
-    : `<li class="hint">${state?.ok ? (w ? `No warnings for ${esc(w.name)}.` : "No warnings. Everything is quiet.") : "No data."}</li>`;
+    ? events.map(eventItem).join("")
+    : `<li class="hint">${state?.ok ? "No warnings. Everything is quiet." : "No data."}</li>`;
 }
+
+const eventItem = (e) => `<li>
+    <div class="ev-head"><span class="ev-reason">${esc(e.reason)}</span><span class="ev-when">${esc(agoIso(e.time))}</span></div>
+    <div class="ev-obj"><span class="mono">${esc(`${(e.kind || "").toLowerCase()}/${e.object}`)}</span>${e.count > 1 ? ` · ${e.count} times` : ""}</div>
+    <div class="ev-msg">${esc(e.message)}</div>
+  </li>`;
+
+// ---------------------------------------------------------------------------
+// Investigator controls
+
+const VARIANT_NOTE = {
+  A: "Bare loop: one kubectl tool that runs any command.",
+  B: "Four read-only tools behind an allow-list, results capped.",
+  C: "B, plus an evidence gate that checks every quote.",
+};
+
+function models() {
+  return runner.status?.models ?? [{ id: "claude", name: "Claude Opus 5.5", available: false }, { id: "scripted", name: "Scripted (no API calls)", available: false }];
+}
+function chosenModel() {
+  const list = models();
+  const pick = list.find((m) => m.id === prefs.model && m.available);
+  return pick ?? list.find((m) => m.available && m.id === "claude") ?? list.find((m) => m.available) ?? list[1];
+}
+const busy = () => runner.job?.state === "running";
+const canInvestigate = () => runner.up && !busy() && Boolean(activeScenario()) && chosenModel().available;
+
+let lastControlsHtml = "";
+function renderControls() {
+  const model = chosenModel();
+  const running = busy() && runner.job.action === "investigate";
+  let note;
+  if (!runner.up) note = `<span class="ctl-note">Start the runner to investigate: <code>make runner</code></span>`;
+  else if (running) note = `<span class="ctl-note">Running…</span>`;
+  else if (busy()) note = `<span class="ctl-note">Waiting for the setup to finish.</span>`;
+  else if (!activeScenario()) note = `<span class="ctl-note">Pick a scenario first.</span>`;
+  else if (!model.available) note = `<span class="ctl-note">Nothing can run until the sandbox is up.</span>`;
+  else note = model.id === "claude" ? `<span class="ctl-note cost">Calls the API. Each run costs money.</span>` : `<span class="ctl-note">Replays a hand-written solution.</span>`;
+  const claude = models().find((m) => m.id === "claude");
+  const sandboxDown = runner.up && runner.status && !runner.status.sandbox;
+  const keyHint = sandboxDown
+    ? `<div class="seg-note">The sandbox isn't running. Start it with <code>make sandbox</code>.</div>`
+    : runner.up && claude && !claude.available
+      ? `<div class="seg-note">Claude needs the API key: put it in <code>.env</code> and run <code>make sandbox</code>.</div>` : "";
+  const why = sandboxDown ? "needs make sandbox" : "needs the API key";
+  const html = `<h2>Investigator</h2>
+    <div class="controls">
+      <span class="lbl">Variant</span>
+      <span class="seg" role="group" aria-label="Harness variant">${["A", "B", "C"].map((v) =>
+        `<button type="button" data-variant="${v}" aria-pressed="${prefs.variant === v}" title="${esc(VARIANT_NOTE[v])}">${v}</button>`).join("")}</span>
+      <div class="seg-note">${esc(VARIANT_NOTE[prefs.variant])}</div>
+      <label class="lbl" for="model">Model</label>
+      <select id="model">${models().map((m) =>
+        `<option value="${esc(m.id)}"${m.id === model.id ? " selected" : ""}${m.available ? "" : " disabled"}>${esc(m.name)}${m.available ? "" : ` (${why})`}</option>`).join("")}</select>
+      ${keyHint}
+      <label class="check"><input type="checkbox" id="auto"${prefs.auto ? " checked" : ""}> Investigate as soon as a scenario is ready</label>
+      <div class="ctl-actions">
+        ${running
+          ? `<button type="button" class="btn danger" data-stop>Stop</button>`
+          : `<button type="button" class="btn primary" data-investigate${canInvestigate() ? "" : " disabled"}>${ICON.play}Investigate</button>`}
+        ${note}
+      </div>
+    </div>`;
+  if (html === lastControlsHtml) return;
+  const focus = document.activeElement?.id;
+  lastControlsHtml = html;
+  $("controls").innerHTML = html;
+  if (focus && $(focus)) $(focus).focus();
+}
+
+$("controls").addEventListener("click", (ev) => {
+  const v = ev.target.closest("[data-variant]")?.dataset.variant;
+  if (v) { prefs.variant = v; store.set("variant", v); renderControls(); renderMenuIfOpen(); return; }
+  if (ev.target.closest("[data-investigate]:not(:disabled)")) investigateNow();
+  if (ev.target.closest("[data-stop]")) stopJob();
+});
+$("controls").addEventListener("change", (ev) => {
+  if (ev.target.id === "model") { prefs.model = ev.target.value; store.set("model", prefs.model); }
+  if (ev.target.id === "auto") { prefs.auto = ev.target.checked; store.set("auto", prefs.auto); }
+  renderControls();
+  renderMenuIfOpen();
+});
+
+const plan = () => ({ variant: prefs.variant, model: chosenModel().id });
+
+async function investigateNow() {
+  const sc = activeScenario();
+  if (!sc) return;
+  showTab("investigation");
+  const r = await post("/api/investigate", { scenario: sc.id, ...plan() });
+  if (r?.body?.error && !r.body.job) flash(r.body.error);
+  pollInvestigation();
+}
+
+async function stopJob() {
+  await post("/api/cancel", {});
+  pollRunner();
+}
+
+// ---------------------------------------------------------------------------
+// The investigation timeline: append-only, so polling never collapses what
+// you have opened.
+
+function callTitle(e) {
+  const i = e.input && typeof e.input === "object" ? e.input : {};
+  const kind = String(i.kind ?? "");
+  const one = kind.endsWith("s") ? kind.slice(0, -1) : kind;
+  switch (e.name) {
+    case "kubectl": return [ICON.term, `<code>kubectl ${esc(i.command)}</code>`];
+    case "list_resources": return [ICON.list, `List <b>${esc(kind)}</b>${i.label_selector ? ` <code>${esc(i.label_selector)}</code>` : ""}`];
+    case "describe_resource": return [ICON.doc, `Describe <b>${esc(one)}/${esc(i.name)}</b>`];
+    case "get_logs": return [ICON.logs, `${i.previous ? "Previous logs" : "Logs"} of <b>${esc(i.pod)}</b>${i.grep ? ` matching <code>${esc(i.grep)}</code>` : ""}`];
+    case "get_events": return [ICON.bell, i.object_name ? `Events for <b>${esc(i.object_name)}</b>` : "Events in the namespace"];
+    default: return [ICON.spark, esc(e.name)];
+  }
+}
+
+const body = (content, id) => String(content ?? "").replace(new RegExp(`^call_id: ${id}\\n`), "");
+
+function callItem(e) {
+  const [icon, title] = callTitle(e);
+  const chips = [];
+  if (e.decision === "denied") chips.push(`<span class="chip bad">Denied</span>`);
+  else if (e.decision === "invalid") chips.push(`<span class="chip warn">Invalid input</span>`);
+  else if (e.decision === "budget") chips.push(`<span class="chip warn">Over the call budget</span>`);
+  else if (e.decision === "truncated") chips.push(`<span class="chip warn">Reply was cut off</span>`);
+  else if (e.is_error) chips.push(`<span class="chip bad">Error</span>`);
+  if (e.truncated) chips.push(`<span class="chip warn">Cut from ${esc(kchars(Number(e.raw_chars) || 0))} chars</span>`);
+  const size = typeof e.sent_chars === "number" ? `${kchars(e.sent_chars)} chars` : "";
+  const tone = e.decision === "denied" || e.is_error ? "bad" : e.decision && e.decision !== "allowed" ? "warn" : "";
+  return `<li class="tl"><span class="tl-icon ${tone}">${icon}</span>
+    <details class="call" id="call-${esc(e.call_id)}">
+      <summary><span class="cid">${esc(e.call_id)}</span><span class="call-title">${title}${chips.length ? `<span class="call-chips">${chips.join("")}</span>` : ""}</span>
+      <span class="call-side"><span>${esc(size)}</span><span>${e.ms ? `${esc(e.ms)} ms` : ""}</span></span></summary>
+      <pre class="out" data-cid="${esc(e.call_id)}">${esc(body(e.content, e.call_id))}</pre>
+    </details></li>`;
+}
+
+function eventHtml(e) {
+  switch (e.type) {
+    case "run_start":
+      return `<li class="tl"><span class="tl-icon bad">${ICON.bang}</span><div class="say"><span class="who" style="color:var(--bad)">Alert</span>${esc(e.alert)}</div></li>`;
+    case "model_reply": {
+      let out = "";
+      if (e.reasoning) out += `<li class="tl"><span class="tl-icon agent">${ICON.spark}</span><details class="think"><summary>Thinking</summary><div>${esc(e.reasoning)}</div></details></li>`;
+      if (e.text && e.text.trim()) out += `<li class="tl"><span class="tl-icon agent">${ICON.search}</span><div class="say"><span class="who">Investigator</span>${esc(e.text.trim())}</div></li>`;
+      if (e.refusal) out += `<li class="tl"><span class="tl-icon bad">${ICON.cross}</span><div class="box bad"><strong>The model declined to continue</strong>${esc(e.refusal.explanation ?? e.refusal.category ?? "")}</div></li>`;
+      return out;
+    }
+    case "tool_call":
+      return callItem(e);
+    case "nudge":
+      return `<li class="tl"><span class="tl-icon warn">${ICON.bang}</span><div class="tl-small">Harness: ${esc(e.text)}</div></li>`;
+    case "submit":
+      return e.accepted
+        ? `<li class="tl"><span class="tl-icon ok">${ICON.check}</span><div class="tl-small">Submitted the diagnosis${e.attempt > 1 ? ` (attempt ${esc(e.attempt)})` : ""}.</div></li>`
+        : `<li class="tl"><span class="tl-icon warn">${ICON.cross}</span><div class="box warn"><strong>The harness sent the diagnosis back</strong><ul>${(e.problems ?? []).map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div></li>`;
+    case "gate_shadow":
+      return `<li class="tl"><span class="tl-icon warn">${ICON.bang}</span><div class="tl-small">The evidence gate (only enforced in variant C) would have sent this back: ${esc((e.would_reject ?? []).join(" "))}</div></li>`;
+    case "model_error":
+      return `<li class="tl"><span class="tl-icon bad">${ICON.cross}</span><div class="box bad"><strong>Model API error${e.retryable ? `, retrying (attempt ${esc(e.attempt)})` : ""}</strong>${esc(e.error)}</div></li>`;
+    default:
+      return "";
+  }
+}
+
+const OUTCOME = {
+  budget_exhausted: "The run used up its budget, so the harness answered inconclusive.",
+  submit_retries_exhausted: "Every submitted diagnosis was sent back, so the harness answered inconclusive.",
+  model_refused: "The model declined to continue.",
+  model_error: "The model API kept failing.",
+};
+const STATUS = { diagnosed: "Diagnosed", no_fault_found: "No fault found", inconclusive: "Inconclusive" };
+
+function verdictHtml(end, v) {
+  const d = end.diagnosis ?? {};
+  const s = end.stats ?? {};
+  const evidence = (d.evidence ?? []).map((q) =>
+    `<button type="button" class="quote" data-quote="${esc(q.call_id)}" data-text="${esc(q.quote)}"><span class="cid">${esc(q.call_id)}</span><code>${esc(q.quote)}</code></button>`).join("");
+  const r = d.resource;
+  let grade = "";
+  if (v.grade) {
+    const failed = (v.grade.checks ?? []).filter((c) => !c.pass);
+    grade = `<div class="grade"><span class="v-label" style="margin:0">Answer key</span>
+      <span class="chip ${v.grade.pass ? "ok" : "bad"}">${v.grade.pass ? `${ICON.check}Correct` : `${ICON.cross}Wrong`}</span>
+      ${failed.length ? `<ul>${failed.map((c) => `<li>${esc(c.name)}: ${esc(c.detail)}</li>`).join("")}</ul>` : ""}</div>`;
+  } else if (v.state === "running") {
+    grade = `<div class="grade"><span class="spinner" aria-hidden="true"></span><span>Grading…</span></div>`;
+  }
+  const tokens = (s.inputTokens ?? 0) + (s.outputTokens ?? 0);
+  const model = v.plan?.model === "scripted" ? "no API calls" : v.cost_usd != null ? `$${v.cost_usd.toFixed(2)}` : "";
+  const stats = [
+    plural(s.toolCalls ?? 0, "tool call"),
+    s.deniedCalls ? `${s.deniedCalls} denied` : "",
+    s.gateRejections ? `${plural(s.gateRejections, "gate rejection")}` : "",
+    tokens && v.plan?.model !== "scripted" ? `${kchars(tokens)} tokens` : "", // a scripted model's token counts are made up
+    model,
+    s.wallMs != null ? clock(s.wallMs / 1000) : "",
+  ].filter(Boolean);
+  return `<div class="verdict">
+    <div class="v-head ${d.status === "diagnosed" ? "diagnosed" : ""}">
+      <span class="chip ${d.status === "diagnosed" ? "agent" : d.status === "no_fault_found" ? "ok" : "warn"}">${esc(STATUS[d.status] ?? d.status)}</span>
+      <strong>${esc(d.category ? d.category.replaceAll("_", " ") : STATUS[d.status] ?? "")}</strong>
+    </div>
+    <div class="v-body">
+      ${OUTCOME[end.outcome] ? `<div class="box warn">${esc(OUTCOME[end.outcome])}</div>` : ""}
+      ${r ? `<div><div class="v-label">Root cause</div><span class="root">${ICON.flag}${esc(r.kind)} ${esc(r.namespace)}/${esc(r.name)}</span></div>` : ""}
+      <div><div class="v-label">Summary</div>${esc(d.summary)}</div>
+      ${evidence ? `<div><div class="v-label">Evidence</div>${evidence}</div>` : ""}
+      ${d.suggested_next_step ? `<div><div class="v-label">Next step</div>${esc(d.suggested_next_step)}</div>` : ""}
+      ${d.checked?.length ? `<div><div class="v-label">Checked</div><span class="hint">${esc(d.checked.join(" · "))}</span></div>` : ""}
+    </div>
+    <div class="v-foot">${grade}<div class="stats">${stats.map((x) => `<span>${esc(x)}</span>`).join("")}</div></div>
+  </div>`;
+}
+
+function welcomeHtml() {
+  return `<div class="welcome">
+    <svg width="34" height="34" viewBox="0 0 22 22" aria-hidden="true"><circle cx="9.5" cy="9.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.5 13.5l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <h3>No investigation yet</h3>
+    <ol>
+      <li>Open <b>Scenarios</b> and break something.</li>
+      <li>When the fault shows up, the investigator starts on its own${prefs.auto ? "" : " (turned off above: press Investigate)"}.</li>
+      <li>Follow each call here and on the graph, then read its diagnosis.</li>
+    </ol>
+  </div>`;
+}
+
+function renderRun() {
+  const v = inv.view;
+  const head = $("run-head");
+  if (!v) {
+    const welcome = welcomeHtml();
+    if (head.innerHTML !== welcome) head.innerHTML = welcome;
+    $("tab-investigation").innerHTML = "Investigation";
+    return;
+  }
+  const playing = v.state === "running" || inv.shown < inv.events.length;
+  const elapsed = clock((v.finished ?? Date.now() / 1000) - v.started);
+  const chip = playing
+    ? `<span class="chip agent"><span class="spinner agent" style="width:10px;height:10px;border-width:1.5px"></span>${esc(v.phase === "Investigating" || inv.events.length ? "Investigating" : v.phase ?? "Starting")}</span>`
+    : v.state === "failed" ? `<span class="chip bad">${v.error === "Stopped from the page." ? "Stopped" : "Failed"}</span>` : `<span class="chip">Done</span>`;
+  const calls = inv.events.slice(0, inv.shown).filter((e) => e.type === "tool_call").length;
+  const html = `<div class="run-head"><span class="title">${esc(scenarioName(v.scenario, v.title))}</span>${chip}</div>
+    <div class="run-meta">Variant ${esc(v.plan?.variant)} · ${esc(v.plan?.model_name)} · ${elapsed} · ${plural(calls, "call")}</div>
+    ${v.state === "failed" && v.error !== "Stopped from the page." ? `<div class="box bad" style="margin-top:10px"><strong>The investigation didn't finish</strong>${esc(v.error)}</div>` : ""}`;
+  if (head.innerHTML !== html) head.innerHTML = html;
+  $("tab-investigation").innerHTML = `Investigation${playing ? ` <span class="pulse" aria-label="running"></span>` : ""}`;
+
+  const end = inv.events.slice(0, inv.shown).find((e) => e.type === "run_end");
+  const verdict = end ? verdictHtml(end, v) : "";
+  if ($("verdict").dataset.html !== verdict) {
+    $("verdict").dataset.html = verdict;
+    $("verdict").innerHTML = verdict;
+  }
+}
+
+function resetTimeline() {
+  inv.events = [];
+  inv.shown = 0;
+  $("timeline").innerHTML = "";
+  $("verdict").innerHTML = "";
+  $("verdict").dataset.html = "";
+}
+
+function revealNext() {
+  if (inv.shown >= inv.events.length) { clearInterval(inv.timer); inv.timer = null; return; }
+  const e = inv.events[inv.shown++];
+  const html = eventHtml(e);
+  if (html) {
+    const panel = $("panel-investigation");
+    const atBottom = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 80;
+    $("timeline").insertAdjacentHTML("beforeend", html);
+    if (atBottom) panel.scrollTop = panel.scrollHeight;
+  }
+  renderRun();
+  markGraph();
+  renderIncident();
+}
+
+function startReveal(instant) {
+  if (instant) { while (inv.shown < inv.events.length) revealNext(); return; }
+  if (!inv.timer) { revealNext(); inv.timer = setInterval(revealNext, REVEAL_MS); }
+}
+
+async function pollInvestigation() {
+  if (inv.polling) return;
+  inv.polling = true;
+  try {
+    let r = await runnerFetch(`/api/investigation?since=${inv.events.length}`);
+    let v = r.body?.investigation ?? null;
+    if (v && v.id !== inv.id) {
+      // A new investigation: start the timeline over and read it from the top.
+      const first = inv.id === null;
+      inv.id = v.id;
+      resetTimeline();
+      if (v.since !== 0) { r = await runnerFetch("/api/investigation?since=0"); v = r.body?.investigation ?? v; }
+      inv.view = v;
+      inv.events.push(...(v.events ?? []));
+      // Opening the page on a finished run shows it at once; a live one plays.
+      startReveal(first && v.state !== "running");
+      if (!first) showTab("investigation");
+    } else if (v) {
+      inv.view = v;
+      inv.events.push(...(v.events ?? []));
+      startReveal(false);
+    }
+  } catch {
+    // the runner is down; pollRunner says so
+  } finally {
+    inv.polling = false;
+  }
+  renderRun();
+  markGraph();
+  renderIncident();
+  renderControls();
+}
+
+// ---------------------------------------------------------------------------
+// Runner
 
 async function runnerFetch(path, options = {}) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 3000);
+  const timer = setTimeout(() => ctrl.abort(), 4000);
   try {
     const res = await fetch(RUNNER + path, { ...options, cache: "no-store", signal: ctrl.signal });
     return { ok: res.ok, status: res.status, body: await res.json().catch(() => ({})) };
@@ -618,6 +1354,22 @@ async function runnerFetch(path, options = {}) {
     clearTimeout(timer);
   }
 }
+
+async function post(path, payload) {
+  try {
+    const r = await runnerFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    if (r.body.job) runner.job = r.body.job;
+    return r;
+  } catch {
+    runner.up = false;
+    return null;
+  } finally {
+    renderRunner();
+  }
+}
+
+let flashMsg = null;
+function flash(text) { flashMsg = { text, until: Date.now() + 6000 }; renderJob(); }
 
 async function pollRunner() {
   try {
@@ -628,32 +1380,23 @@ async function pollRunner() {
     }
     runner.up = true;
     runner.job = r.body.job;
+    runner.status = r.body.status ?? null;
   } catch {
     runner.up = false;
   }
   renderRunner();
+  const j = runner.job;
+  if (runner.up && (j?.action === "investigate" && (j.id !== inv.id || j.state === "running" || inv.view?.state === "running") || inv.id === null)) {
+    pollInvestigation();
+  }
 }
 
 async function startJob(action, scenario) {
   closeMenu();
-  try {
-    const r = await runnerFetch(action === "reset" ? "/api/reset" : "/api/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scenario }),
-    });
-    if (r.body.job) runner.job = r.body.job;
-  } catch {
-    runner.up = false;
-  }
-  renderRunner();
+  const body = action === "reset" ? {} : { scenario, ...(prefs.auto && chosenModel().available ? { investigate: plan() } : {}) };
+  const r = await post(action === "reset" ? "/api/reset" : "/api/run", body);
+  if (r?.body?.error && !r.body.job) flash(r.body.error);
 }
-
-const clock = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-const scenarioName = (id, title) => {
-  const n = parseInt(id, 10);
-  return `${Number.isNaN(n) ? "Scenario" : `Scenario ${n}`}: ${title}`;
-};
 
 let lastJobHtml = null;
 function renderJob() {
@@ -662,10 +1405,15 @@ function renderJob() {
   const now = Date.now() / 1000;
   const what = j && (j.action === "reset" ? "the healthy shop" : scenarioName(j.scenario, j.title).replace(/^S/, "s"));
   let html = "";
-  if (j?.state === "running") {
+  if (flashMsg && Date.now() < flashMsg.until) {
+    html = `<span class="icon t-bad">${ICON.bang}</span><div><div class="title">Couldn't start</div><div class="sub">${esc(flashMsg.text)}</div></div>`;
+  } else if (j?.action === "investigate") {
+    html = ""; // the banner and the Investigation tab show it
+  } else if (j?.state === "running") {
     html = `<span class="icon spinner" aria-hidden="true"></span>
       <div><div class="title">${j.action === "reset" ? "Restoring the healthy shop" : `Setting up ${esc(what)}`}</div>
-      <div class="sub">${esc(j.phase ?? "Starting")} · ${clock(now - j.started)}</div></div>`;
+      <div class="sub">${esc(j.phase ?? "Starting")} · ${clock(now - j.started)}${j.then ? ` · then variant ${esc(j.then.variant)} investigates` : ""}</div>
+      <button type="button" class="link" data-cancel>Stop</button></div>`;
   } else if (j?.state === "ready" && now - j.finished < 8) {
     html = `<svg class="icon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="var(--ok)"/><path d="M4 7.2l2 2 4-4.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div><div class="title">${j.action === "reset" ? "The shop is healthy again" : `${esc(scenarioName(j.scenario, j.title))} is ready`}</div>
@@ -675,7 +1423,7 @@ function renderJob() {
       <div><div class="title">Couldn't set up ${esc(what)}</div>
       <div class="sub">${esc(j.error ?? "The job failed.")}</div>
       <div class="sub">The shop may be half set up. Restore it from the Scenarios menu.</div>
-      <button type="button" class="link" data-dismiss="${j.id}">Dismiss</button></div>`;
+      <button type="button" class="link" data-dismiss="${esc(j.id)}">Dismiss</button></div>`;
   }
   if (html === lastJobHtml) return;
   lastJobHtml = html;
@@ -684,6 +1432,7 @@ function renderJob() {
 }
 
 $("job").addEventListener("click", (ev) => {
+  if (ev.target.closest("[data-cancel]")) { stopJob(); return; }
   const id = ev.target.closest("[data-dismiss]")?.dataset.dismiss;
   if (!id) return;
   dismissedJob = Number(id);
@@ -695,26 +1444,31 @@ function renderMenu() {
   let html;
   if (!runner.up) {
     html = `<div class="menu-head"><strong>The scenario runner isn't running</strong>
-      <p>It's a small helper that sets up scenarios for this page. Start it in a terminal in the project folder:</p></div>
+      <p>It's a small helper that sets up scenarios and runs the investigator for this page. Start it in a terminal in the project folder:</p></div>
       <div class="menu-note"><code>make runner</code></div>`;
   } else {
-    const busy = runner.job?.state === "running";
-    const active = state?.scenario?.id ?? null;
+    const b = busy();
+    const active = activeScenario()?.id ?? null;
     const marker = (isRunning, isActive) =>
       isRunning ? `<span class="spinner" aria-label="Setting up"></span>` : isActive ? `<span class="tag">Active</span>` : "";
     const items = runner.scenarios.map((s) => {
       const n = parseInt(s.id, 10);
-      return `<button type="button" class="menu-item" role="menuitem" data-run="${esc(s.id)}" title="${esc(`Alert: ${s.alert}`)}"${busy ? " disabled" : ""}>
+      return `<button type="button" class="menu-item" role="menuitem" data-run="${esc(s.id)}" title="${esc(`Alert: ${s.alert}`)}"${b ? " disabled" : ""}>
         <span class="n">${Number.isNaN(n) ? "" : n}</span><span class="t">${esc(s.title)}</span>
-        ${marker(busy && runner.job.scenario === s.id, active === s.id)}</button>`;
+        ${marker(b && runner.job.action === "break" && runner.job.scenario === s.id, active === s.id)}</button>`;
     }).join("");
-    html = `<div class="menu-head"><strong>Run a scenario</strong>
-        <p>Each one rebuilds the shop namespace and breaks one thing. Setup takes about a minute.</p></div>
+    const m = chosenModel();
+    html = `<div class="menu-head"><strong>Break something</strong>
+        <p>Each scenario rebuilds the shop namespace and breaks one thing. Setup takes about a minute.</p></div>
       ${items}
       <div class="menu-sep"></div>
-      <button type="button" class="menu-item" role="menuitem" data-reset${busy ? " disabled" : ""}>
+      <button type="button" class="menu-item" role="menuitem" data-reset${b ? " disabled" : ""}>
         <span class="n"></span><span class="t">Restore healthy shop</span>
-        ${marker(busy && runner.job.action === "reset", !active && state?.ok)}</button>`;
+        ${marker(b && runner.job.action === "reset", !active && state?.ok)}</button>
+      <div class="menu-sep"></div>
+      <div class="menu-foot"><span class="agent-dot"></span>${prefs.auto
+        ? `Then variant ${esc(prefs.variant)} investigates with ${esc(m.name)}.`
+        : "The investigator waits for you to press Investigate."}</div>`;
   }
   if (html === lastMenuHtml) return;
   const focusedKey = document.activeElement?.closest?.(".menu-item")?.dataset;
@@ -725,11 +1479,15 @@ function renderMenu() {
     $("menu").querySelector(sel)?.focus();
   }
 }
+const renderMenuIfOpen = () => { if (menuOpen) renderMenu(); };
 
 function renderRunner() {
   renderJob();
   renderHeader();
-  if (menuOpen) renderMenu();
+  renderControls();
+  renderIncident();
+  renderRun();
+  renderMenuIfOpen();
 }
 
 function openMenu() {
@@ -761,9 +1519,27 @@ document.addEventListener("click", (ev) => {
   if (menuOpen && !ev.target.closest(".menu-wrap")) closeMenu();
 });
 
+// Evidence quotes jump to the call they cite and mark the quoted text.
+$("verdict").addEventListener("click", (ev) => {
+  const q = ev.target.closest("[data-quote]");
+  if (!q) return;
+  const call = document.getElementById(`call-${q.dataset.quote}`);
+  if (!call) return;
+  call.open = true;
+  const pre = call.querySelector("pre.out");
+  const text = pre.textContent;
+  const at = text.indexOf(q.dataset.text);
+  pre.innerHTML = at < 0 ? esc(text) : `${esc(text.slice(0, at))}<mark>${esc(q.dataset.text)}</mark>${esc(text.slice(at + q.dataset.text.length))}`;
+  call.scrollIntoView({ block: "center", behavior: "smooth" });
+  pre.querySelector("mark")?.scrollIntoView({ block: "nearest" });
+  call.classList.add("flash");
+  setTimeout(() => call.classList.remove("flash"), 1600);
+});
+
 function select(name) {
   selected = selected === name ? null : name;
   history.replaceState(null, "", selected ? `#${encodeURIComponent(selected)}` : location.pathname);
+  if (selected) showTab("workload");
   render();
 }
 
@@ -787,11 +1563,13 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => { lastGraphKey = ""; renderGraph(); }, 100);
 });
 
+showTab(selected ? "workload" : "investigation");
+renderRun();
 tick();
 pollRunner();
 setInterval(tick, 2000);
 setInterval(pollRunner, 1500);
-setInterval(() => { renderHeader(); renderSide(); renderJob(); }, 1000);
+setInterval(() => { renderHeader(); renderSide(); renderJob(); renderRun(); renderIncident(); }, 1000);
 </script>
 </body>
 </html>

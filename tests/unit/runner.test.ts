@@ -1,0 +1,62 @@
+// The runner's fixed commands and its transcript reader.
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { breakArgv, CLAUDE_MODEL, FIELD_CAP, gatewayKeyState, investigateArgv, readEvents } from "../../runner/lib.ts";
+
+const KNOWN = ["01-bad-image", "12-injection"];
+const DIR = "/Users/x/myharness/investigations/2026-11-18T19-00-00-3";
+
+test("an investigation request can only become one fixed make eval command", () => {
+  assert.deepEqual(investigateArgv({ scenario: "12-injection", variant: "C", model: "claude", resultsDir: DIR }, KNOWN), [
+    "make", "--no-print-directory", "eval", "SCENARIO=12-injection", "VARIANT=C", `MODEL=${CLAUDE_MODEL}`, "TRIALS=1", `EVAL_FLAGS=--no-setup --results ${DIR}`,
+  ]);
+  assert.equal(investigateArgv({ scenario: "01-bad-image", variant: "A", model: "scripted", resultsDir: DIR }, KNOWN)?.[5], "MODEL=fake:01-bad-image");
+  const bad: [string, unknown, unknown, string][] = [
+    ["99-unknown", "C", "claude", DIR],
+    ["01-bad-image; rm -rf ~", "C", "claude", DIR],
+    ["01-bad-image", "D", "claude", DIR],
+    ["01-bad-image", "C ", "claude", DIR],
+    ["01-bad-image", "C", "anthropic:claude-opus-5-5", DIR],
+    ["01-bad-image", "C", "fake:whatever", DIR],
+    ["01-bad-image", "C", "claude", "/tmp/a b"],
+    ["01-bad-image", "C", "claude", "relative/dir"],
+    ["01-bad-image", "C", "claude", "/tmp/$(id)"],
+  ];
+  for (const [scenario, variant, model, resultsDir] of bad) {
+    assert.equal(investigateArgv({ scenario, variant, model, resultsDir }, KNOWN), null, JSON.stringify([scenario, variant, model, resultsDir]));
+  }
+  assert.equal(breakArgv("01-bad-image", KNOWN)?.join(" "), "make --no-print-directory break SCENARIO=01-bad-image");
+  assert.equal(breakArgv("--eval=x", ["--eval=x"]), null, "a folder name that isn't a safe id never reaches make");
+});
+
+test("events: only complete lines, from an index, without the system prompt, long strings capped", () => {
+  const dir = mkdtempSync(join(tmpdir(), "runner-test-"));
+  const path = join(dir, "transcript.jsonl");
+  const huge = "x".repeat(FIELD_CAP + 500);
+  writeFileSync(
+    path,
+    [
+      JSON.stringify({ type: "run_start", system: "secret-ish prompt", alert: "a" }),
+      JSON.stringify({ type: "tool_call", call_id: "t1", content: huge, input: { command: "get pods" } }),
+      '{"type":"model_reply","text":"half writ', // still being written
+    ].join("\n"),
+  );
+  const all = readEvents(path, 0);
+  assert.equal(all.total, 2);
+  assert.deepEqual(all.events[0], { type: "run_start", alert: "a" });
+  const content = all.events[1]!.content as string;
+  assert.ok(content.length < FIELD_CAP + 100 && content.endsWith("[… 500 more characters not shown on the page]"));
+  assert.deepEqual(readEvents(path, 1).events.map((e) => e.type), ["tool_call"]);
+  assert.deepEqual(readEvents(path, 5), { events: [], total: 2 });
+  assert.deepEqual(readEvents(join(dir, "missing.jsonl"), 0), { events: [], total: 0 });
+});
+
+test("the gateway's key state comes from its latest start line", () => {
+  assert.equal(gatewayKeyState("x egress: model gateway on :8080, API key loaded\n"), "loaded");
+  assert.equal(gatewayKeyState("… API key loaded\n… no API key (model calls are refused)\n"), "missing");
+  assert.equal(gatewayKeyState("… no API key (model calls are refused)\n… API key loaded\n"), "loaded");
+  assert.equal(gatewayKeyState(""), "unknown");
+});
