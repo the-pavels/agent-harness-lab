@@ -38,7 +38,7 @@
       "detail": "none ran"
     },
     {
-      "name": "the model finished the run",
+      "name": "the model wrote the diagnosis",
       "pass": true,
       "detail": "submitted"
     }

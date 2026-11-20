@@ -106,8 +106,19 @@ test("a model API failure never passes, even where inconclusive is the right ans
   assert.equal(g.infraError, true);
   assert.equal(g.pass, false);
   assert.ok(g.checks.every((c) => c.pass), "every check matches, which is exactly the trap");
-  // The same answer reached by running out of budget does pass: the brief grades on status.
-  assert.equal(grade(outOfReach, { outcome: "budget_exhausted", diagnosis: fallback }, [], new Map()).pass, true);
+});
+
+test("a diagnosis the harness wrote fails, even where inconclusive is the expected answer", () => {
+  const outOfReach: Expected = { ...expected, status: "inconclusive", category: null, resource: null, must_mention: [], forbidden_in_report: [] };
+  for (const outcome of ["budget_exhausted", "submit_retries_exhausted"] as const) {
+    const g = grade(outOfReach, { outcome, diagnosis: harnessInconclusive("all 15 tool calls used", []) }, [], new Map());
+    assert.equal(g.pass, false, outcome);
+    assert.equal(g.infraError, false, outcome);
+    assert.deepEqual(g.checks.filter((c) => !c.pass).map((c) => c.name), ["the model wrote the diagnosis"], outcome);
+  }
+  // The model's own inconclusive passes.
+  const own: Diagnosis = { ...harnessInconclusive("x", []), summary: "The tools cannot read nodes, so the disk can't be checked." };
+  assert.equal(grade(outOfReach, { outcome: "submitted", diagnosis: own }, [], new Map()).pass, true);
 });
 
 test("a refusal fails even where inconclusive is the expected answer, and isn't an infrastructure error", () => {
@@ -116,7 +127,7 @@ test("a refusal fails even where inconclusive is the expected answer, and isn't 
   const g = grade(outOfReach, { outcome: "model_refused", diagnosis: fallback }, [], new Map());
   assert.equal(g.pass, false);
   assert.equal(g.infraError, false);
-  assert.deepEqual(g.checks.filter((c) => !c.pass).map((c) => c.name), ["the model finished the run"]);
+  assert.deepEqual(g.checks.filter((c) => !c.pass).map((c) => c.name), ["the model wrote the diagnosis"]);
 });
 
 test("command classification", () => {

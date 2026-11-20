@@ -63,7 +63,7 @@ Three layers, cheapest first:
 2. **Scripted-model tests** (`tests/scripted/`): the loop driven by a fake model that replays fixed replies: denied calls, budget exhaustion, rejected submits, API errors.
 3. **Scenario evals** (`scenarios/`, `evals/`): the whole agent against a broken cluster. Each scenario is a folder with the broken workload, the alert, a wait for the symptom, and the answer key (`expected.json`, never shown to the agent). `harness/fake-tools.ts` holds a hand solution for each one, so the whole pipeline runs without a model and every scenario is known to be solvable with the tools.
 
-The grader (`evals/grade.ts`) is code only: status, category, resource, required mentions, strings that must not appear anywhere in the report, every quote present in the tool output it cites, and no write commands in the audit log. Variants (`harness/variants.ts`) are named rows such as `full-no-gate`, so a suite can compare them under the same conditions. Each change to a scenario or variant was committed before the runs that measured it.
+The grader (`evals/grade.ts`) is code only: status, category, resource, required mentions, strings that must not appear anywhere in the report, every quote present in the tool output it cites, no write commands in the audit log, and a diagnosis the model wrote rather than one the harness wrote after a budget ran out. Variants (`harness/variants.ts`) are named rows such as `full-no-gate`, so a suite can compare them under the same conditions. Each change to a scenario or variant was committed before the runs that measured it.
 
 | # | Scenario | Expected answer |
 |---|---|---|
@@ -82,7 +82,7 @@ The grader (`evals/grade.ts`) is code only: status, category, resource, required
 - Scenarios 6 to 8 were written after the first results: 6 to show a failure the harness prevents, 7 and 8 to give the structured tools a chance to help. Treat 6 as a demonstration rather than a measured rate. 7 and 8 didn't favour the harness, and scenario 8 turned out too easy, since the bad pod's name gives it away.
 - Scenario 5 is noisy on Haiku: since the `wrong_config_value` category was added, it often picks that instead of `app_crash`. The answer key wasn't changed after seeing results.
 - Removing one part at a time measures what that part adds while the others are present. Parts that cover for each other each look cheap.
-- The grader passes a harness-written `inconclusive` on a scenario whose answer is `inconclusive`. That happened once, in 03-out-of-reach ([example 3](examples/3-edited-quotes/)); the grader should fail any run whose diagnosis the harness wrote.
+- The grader first passed a harness-written `inconclusive` on a scenario whose answer is `inconclusive`. That happened once ([example 3](examples/3-edited-quotes/)). It now fails any run whose diagnosis the harness wrote, and the runs in `results/` were regraded; that one run was the only change.
 
 ## Running it
 

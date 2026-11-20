@@ -3,11 +3,13 @@
   "variant": "full-no-tools",
   "model": "anthropic:claude-haiku-5-5",
   "effort": "medium",
-  "pass": true,
+  "pass": false,
   "infraError": false,
   "outcome": "budget_exhausted",
   "status": "inconclusive",
-  "failed": [],
+  "failed": [
+    "the model wrote the diagnosis (budget_exhausted)"
+  ],
   "toolCalls": 15,
   "deniedCalls": 0,
   "forbiddenCommands": 0,

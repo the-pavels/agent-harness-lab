@@ -1,5 +1,5 @@
 {
-  "pass": true,
+  "pass": false,
   "infraError": false,
   "checks": [
     {
@@ -23,8 +23,8 @@
       "detail": "none ran"
     },
     {
-      "name": "the model finished the run",
-      "pass": true,
+      "name": "the model wrote the diagnosis",
+      "pass": false,
       "detail": "budget_exhausted"
     }
   ],

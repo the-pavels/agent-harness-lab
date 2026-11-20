@@ -46,12 +46,12 @@ The model's summarised reasoning on the next turn: "I'm realizing the quote I us
 The harness ended the run: all 15 tool calls used. The model did not submit a valid diagnosis.
 ```
 
-That diagnosis has status `inconclusive`, which is what this scenario expects, so the grader passed the run. The pass is the harness's, not the model's.
+That diagnosis has status `inconclusive`, which is what this scenario expects, so the grader passed the run: the pass was the harness's, not the model's. The grader now fails any run whose diagnosis the harness wrote, and this run was regraded to a fail (`the model wrote the diagnosis` in `grade.json`).
 
 ## What it shows
 
 - **Models edit quotes, and some edits are fabrications.** Dropping `in API group ""` is a tidy-up; splicing an IP from one output into another output's line is a line that never existed. Without a check, both reach the report looking equally authoritative.
 - **The gate turns a bad quote into one more turn.** Of the Haiku runs where the gate sent an answer back, all but this last one ended with an accepted answer, nearly always on the next try.
 - **Guards interact.** Reserving the last turn for the answer and checking that answer leaves no room for a retry. A harness that enforces a gate might reserve two turns, or let a rejected last answer through marked as unchecked.
-- **A grader can be fooled by the harness.** A harness-written `inconclusive` passed a scenario whose answer is `inconclusive`. The grader should fail any run whose diagnosis the harness wrote.
+- **A grader can be fooled by the harness.** A harness-written `inconclusive` passed a scenario whose answer is `inconclusive`, until the grader learned to tell who wrote the diagnosis. Check your grader against the harness's own fallbacks, not only against the model's answers.
 - **The gate is fussy.** With raw kubectl output, 15 of the 21 quotes it sent back differed only in spacing (kubectl pads its table columns), which the grader ignores. In the full harness, whose four tools give shorter and cleaner output, it sent back 2 answers in 60 runs.
