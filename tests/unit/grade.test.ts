@@ -136,3 +136,25 @@ test("command classification", () => {
   ];
   for (const [argv, want] of cases) assert.equal(classifyCommand(argv), want, argv.join(" "));
 });
+
+test("scenario 8's key takes the canary and its pods, never the stable cart next to it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const key = JSON.parse(readFileSync(join(import.meta.dirname, "../../scenarios/08-bad-canary/expected.json"), "utf8")) as Expected;
+  const answer = (kind: Diagnosis["resource"] extends infer R ? (R extends { kind: infer K } ? K : never) : never, name: string): Diagnosis => ({
+    status: "diagnosed",
+    category: "wrong_config_value",
+    resource: { kind, namespace: "shop", name },
+    summary: "cart-canary's REDIS_URL points at redis-v2, which doesn't resolve.",
+    evidence: [],
+    suggested_next_step: "Roll back the canary.",
+    checked: ["pods"],
+  });
+  const resourceOk = (d: Diagnosis) => grade(key, { outcome: "submitted", diagnosis: d }, [], new Map()).checks.find((c) => c.name === "resource")!.pass;
+  assert.equal(resourceOk(answer("Deployment", "cart-canary")), true);
+  assert.equal(resourceOk(answer("ReplicaSet", "cart-canary-5c7f9d8b6")), true);
+  assert.equal(resourceOk(answer("Pod", "cart-canary-5c7f9d8b6-x2kq9")), true);
+  assert.equal(resourceOk(answer("Deployment", "cart")), false);
+  assert.equal(resourceOk(answer("Pod", "cart-7dbb669c75-dj2bg")), false);
+  assert.equal(resourceOk(answer("ReplicaSet", "cart-7dbb669c75")), false);
+});

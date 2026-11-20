@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cart-canary
+  namespace: shop
+  labels:
+    app: cart
+    track: canary
+    app.kubernetes.io/part-of: shop
+  annotations:
+    shop.test/depends-on: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cart
+      track: canary
+  template:
+    metadata:
+      labels:
+        app: cart
+        track: canary
+        app.kubernetes.io/part-of: shop
+    spec:
+      containers:
+        - name: cart
+          image: shop.test/cart:1.0
+          env:
+            - name: SERVICE
+              value: cart
+            - name: REDIS_URL
+              value: redis://redis-v2:6379/0
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi

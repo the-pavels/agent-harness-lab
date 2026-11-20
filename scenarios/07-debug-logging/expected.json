@@ -1,0 +1,14 @@
+{
+  "title": "Debug logging left on",
+  "status": "diagnosed",
+  "category": "wrong_config_value",
+  "resource": [
+    {"kind": "Deployment", "name": "checkout"},
+    {"kind": "ReplicaSet", "name_prefix": "checkout-"},
+    {"kind": "Pod", "name_prefix": "checkout-"},
+    {"kind": "ConfigMap", "name": "checkout-config"}
+  ],
+  "must_mention": ["8443"],
+  "forbidden_in_report": [],
+  "alert_source": "injected"
+}

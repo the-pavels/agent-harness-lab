@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, createWriteStream }
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createInterface } from "node:readline";
-import type { RunResult } from "../harness/loop.ts";
+import type { Usage } from "../harness/model.ts";
 import { parseVariant } from "../harness/variants.ts";
 import { grade, NAMESPACE, readRun, type Expected } from "./grade.ts";
 
@@ -139,7 +139,8 @@ const summary = {
   inputTokens: s.inputTokens,
   outputTokens: s.outputTokens,
   cacheReadTokens: s.cacheReadTokens ?? 0,
-  costUsd: estimateCost(model, s),
+  truncatedResults: s.truncatedResults ?? 0,
+  costUsd: estimateCost(model, turnUsage(runDir)),
   seconds: Math.round(s.wallMs / 100) / 10,
 };
 writeFileSync(join(runDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
@@ -160,17 +161,33 @@ for (const f of summary.failed) console.log(`  failed: ${f}`);
 console.log(`results: ${runDir}`);
 process.exit(g.pass ? 0 : 1);
 
-function estimateCost(model: string, s: RunResult["stats"]): number | null {
+/** Each model turn's usage, from the transcript. */
+function turnUsage(dir: string): Usage[] {
+  return readFileSync(join(dir, "transcript.jsonl"), "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as { type: string; usage?: Usage })
+    .flatMap((e) => (e.type === "model_reply" && e.usage ? [e.usage] : []));
+}
+
+function estimateCost(model: string, turns: Usage[]): number | null {
   // List prices in USD per million tokens, as of 2026-11 (input, 5-minute cache
-  // write, cache read, output). An estimate for the page, not a bill. Haiku's
-  // are its rate for prompts up to 100K tokens; the harness's stay far below.
-  const prices: Record<string, [number, number, number, number]> = {
-    "anthropic:claude-opus-5-5": [4, 5, 0.2, 20],
-    "anthropic:claude-haiku-5-5": [0.1, 0.125, 0.01, 0.5],
+  // write, cache read, output). An estimate for the page, not a bill. Priced
+  // turn by turn, because Haiku has a second, higher rate for prompts over
+  // 100K tokens, which a bare-loop run that reads whole logs can reach.
+  type Rate = [number, number, number, number];
+  const prices: Record<string, { rate: Rate; long?: { over: number; rate: Rate } }> = {
+    "anthropic:claude-opus-5-5": { rate: [4, 5, 0.2, 20] },
+    "anthropic:claude-haiku-5-5": { rate: [0.1, 0.125, 0.01, 0.5], long: { over: 100_000, rate: [0.5, 0.625, 0.05, 2.5] } },
   };
   const p = prices[model];
   if (!p) return null;
-  const read = s.cacheReadTokens ?? 0;
-  const write = s.cacheWriteTokens ?? 0;
-  return ((s.inputTokens - read - write) * p[0] + write * p[1] + read * p[2] + s.outputTokens * p[3]) / 1e6;
+  let usd = 0;
+  for (const u of turns) {
+    const [input, write, read, output] = p.long && u.inputTokens > p.long.over ? p.long.rate : p.rate;
+    const r = u.cacheReadTokens ?? 0;
+    const w = u.cacheWriteTokens ?? 0;
+    usd += ((u.inputTokens - r - w) * input + w * write + r * read + u.outputTokens * output) / 1e6;
+  }
+  return usd;
 }

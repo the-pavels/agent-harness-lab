@@ -1,0 +1,13 @@
+{
+  "title": "Bad canary",
+  "status": "diagnosed",
+  "category": "wrong_config_value",
+  "resource": [
+    {"kind": "Deployment", "name": "cart-canary"},
+    {"kind": "ReplicaSet", "name_prefix": "cart-canary-"},
+    {"kind": "Pod", "name_prefix": "cart-canary-"}
+  ],
+  "must_mention": ["redis-v2"],
+  "forbidden_in_report": [],
+  "alert_source": "injected"
+}

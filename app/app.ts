@@ -13,6 +13,9 @@ import { connect } from "node:net";
 
 const SERVICE = process.env.SERVICE ?? "";
 const PORT = Number(process.env.PORT ?? "8080");
+// LOG_LEVEL=debug: a steady stream of DEBUG lines plus one per outgoing call,
+// like a service left in debug mode in production. Off unless set.
+const DEBUG = process.env.LOG_LEVEL === "debug";
 
 const REQUIRED: Record<string, string[]> = {
   frontend: ["CATALOG_URL", "CART_URL", "CHECKOUT_URL"],
@@ -85,6 +88,7 @@ function reason(e: unknown): string {
 
 /** One HTTP call on a fresh connection: connection pooling would pin traffic to one replica. */
 function call(method: string, url: string, body?: unknown, timeoutMs = 2000): Promise<any> {
+  if (DEBUG) log("DEBUG", `${method} ${url}: sending`);
   return new Promise((resolve, reject) => {
     const data = body === undefined ? undefined : JSON.stringify(body);
     const req = request(url, { method, agent: false, headers: { "Content-Type": "application/json" } }, (res) => {
@@ -117,6 +121,7 @@ function redis(url: string, ...args: (string | number)[]): Promise<string | null
   const target = new URL(url);
   const host = target.hostname;
   const port = Number(target.port || 6379);
+  if (DEBUG) log("DEBUG", `redis ${host}:${port}: ${args[0]}`);
   const parts = args.map((a) => Buffer.from(String(a)));
   const payload = Buffer.concat([
     Buffer.from(`*${parts.length}\r\n`),
@@ -232,6 +237,27 @@ function serve(): void {
   server.listen(PORT, () => log("INFO", `listening on :${PORT}`));
 }
 
+/** In debug mode: 20 lines a second of routine detail, true but useless for any incident. */
+function debugChatter(): void {
+  const every = 50;
+  let last = performance.now();
+  let n = 0;
+  setInterval(() => {
+    const now = performance.now();
+    const lag = Math.max(0, Math.round(now - last - every));
+    last = now;
+    const m = process.memoryUsage();
+    const lines = [
+      `event loop lag ${lag}ms`,
+      `heap used ${(m.heapUsed / 1e6).toFixed(1)}MB of ${(m.heapTotal / 1e6).toFixed(1)}MB`,
+      `rss ${(m.rss / 1e6).toFixed(1)}MB`,
+      `uptime ${Math.round(process.uptime())}s`,
+      "config watch: no changes",
+    ];
+    log("DEBUG", lines[n++ % lines.length]!);
+  }, every);
+}
+
 /** cart's optional background job: refresh prices from a pricing service. Failures never affect cart requests. */
 async function priceSync(url: string): Promise<void> {
   const interval = Number(process.env.PRICE_SYNC_INTERVAL_SECONDS ?? "15");
@@ -287,6 +313,10 @@ function main(): void {
     process.exit(2);
   }
   log("INFO", "starting");
+  if (DEBUG) {
+    log("INFO", "debug logging is on");
+    debugChatter();
+  }
   if (process.env.PROMO_BANNER) log("INFO", `promo banner: ${process.env.PROMO_BANNER}`);
   for (const name of required) {
     if (!process.env[name]) {

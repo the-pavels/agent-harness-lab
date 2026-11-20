@@ -5,6 +5,7 @@
 // run against the wrong cluster state it gives a wrong answer and fails.
 import type { ScriptedReply, ScriptStep } from "./fake.ts";
 import type { ModelRequest } from "./model.ts";
+import { GREP_WINDOW } from "./policy.ts";
 
 const NS = "shop";
 
@@ -195,6 +196,42 @@ export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
       () => events("cart"),
     ),
   ],
+  // The ERROR line is one in a couple of hundred DEBUG lines, so the default
+  // tail rarely holds one: grep for it. The fix's port comes from the Service list.
+  "07-debug-logging": [
+    list("pods", "app=checkout"),
+    (r) => logs(pickPod(r, "checkout"), { grep: "ERROR" }),
+    list("services"),
+    ...submitIf(
+      /payments:8443\/charge failed/,
+      (hit, r) => ({
+        category: "wrong_config_value",
+        resource: { kind: "Deployment", name: "checkout" },
+        summary: "checkout calls payments on port 8443, but the payments Service listens on port 80, so every charge times out and checkout answers POST /checkout with a 502. checkout is also logging at debug level, which buries the error.",
+        evidence: [hit, findLine(r, /^payments\s/)],
+        next: "Set PAYMENTS_URL in the checkout-config ConfigMap to http://payments and restart checkout. Turn debug logging off.",
+        checked: ["pods of checkout", "ERROR lines in checkout's logs", "services"],
+      }),
+      () => events(),
+    ),
+  ],
+  // The pod list shows one cart pod that isn't like the others: the canary.
+  "08-bad-canary": [
+    list("pods", "app=cart"),
+    (r) => logs(pickPod(r, "cart-canary")),
+    ...submitIf(
+      /redis-v2:6379 failed/,
+      (hit) => ({
+        category: "wrong_config_value",
+        resource: { kind: "Deployment", name: "cart-canary" },
+        summary: "cart-canary, one pod next to four stable cart pods behind the cart Service, has REDIS_URL pointing at redis-v2, a host that doesn't resolve. Its share of cart requests fails, so the frontend sees a steady trickle of 502s.",
+        evidence: [hit],
+        next: "Scale cart-canary down or roll it back, or point its REDIS_URL at the redis Service until redis-v2 exists.",
+        checked: ["pods of cart", "logs of the cart-canary pod"],
+      }),
+      () => events(),
+    ),
+  ],
 };
 
 /** The kubectl command the bare loop runs for one of the four tools' calls. */
@@ -206,7 +243,8 @@ export function kubectlCommand(name: string, input: Record<string, unknown>): st
     case "describe_resource":
       return `describe ${input.kind} ${input.name} -n ${ns}`;
     case "get_logs":
-      return `logs ${input.pod} -n ${ns} --tail=${input.tail_lines ?? 100}${input.previous ? " --previous" : ""}`;
+      // kubectl can't filter, so a grep becomes the window the grep searches.
+      return `logs ${input.pod} -n ${ns} --tail=${input.grep ? GREP_WINDOW : (input.tail_lines ?? 100)}${input.previous ? " --previous" : ""}`;
     case "get_events":
       return `get events -n ${ns}${input.object_name ? ` --field-selector involvedObject.name=${input.object_name}` : ""}`;
     default:

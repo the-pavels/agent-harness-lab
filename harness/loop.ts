@@ -55,6 +55,7 @@ export type RunStats = {
   rejectedSubmits: number;
   gateRejections: number; // submits the enforced gate sent back
   gateWouldReject: number; // accepted submits the gate in shadow mode would have sent back
+  truncatedResults: number; // tool results cut to fit a cap
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
@@ -75,7 +76,7 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
   const messages: Message[] = [{ role: "user", content: alertMessage(o.alert) }];
   const evidence = new Map<string, { text: string; ok: boolean }>(); // see Evidence
   const checked: string[] = [];
-  const counts = { denied: 0, invalid: 0, submits: 0, rejected: 0, gateRejected: 0, gateShadow: 0 };
+  const counts = { denied: 0, invalid: 0, submits: 0, rejected: 0, gateRejected: 0, gateShadow: 0, truncated: 0 };
   let callSeq = 0;
   let finalTurn = false;
   // The same system prompt and tools on every turn, and messages are only ever
@@ -106,6 +107,7 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
       rejectedSubmits: counts.rejected,
       gateRejections: counts.gateRejected,
       gateWouldReject: counts.gateShadow,
+      truncatedResults: counts.truncated,
       inputTokens: budget.inputTokens,
       outputTokens: budget.outputTokens,
       cacheReadTokens: budget.cacheReadTokens,
@@ -205,6 +207,7 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
       const out = await o.tools.run(call.name, call.input);
       if (out.decision === "denied") counts.denied++;
       if (out.decision === "invalid") counts.invalid++;
+      if (out.truncated) counts.truncated++;
       if (out.checked) checked.push(out.checked);
       const sent = respond(out.content, out.isError);
       if (out.exec) {
