@@ -2,7 +2,7 @@
 // the full harness's four tools. The loop treats them the same.
 import { z } from "zod";
 import { redact } from "./redact.ts";
-import { DIAGNOSIS_JSON_SCHEMA } from "./diagnosis.ts";
+import { DIAGNOSIS_JSON_SCHEMA, DIAGNOSIS_JSON_SCHEMA_NO_DEFINITIONS } from "./diagnosis.ts";
 import { splitArgs, type ExecResult, type Kubectl } from "./kubectl.ts";
 import { cut, filterLogs, formatEvents, type CutShape } from "./compact.ts";
 import type { ToolSpec } from "./model.ts";
@@ -27,14 +27,22 @@ export interface ToolSet {
 
 export const SUBMIT_DIAGNOSIS = "submit_diagnosis";
 
-export const SUBMIT_SPEC: ToolSpec = {
-  name: SUBMIT_DIAGNOSIS,
-  description:
-    "Finish the investigation with your diagnosis. This is the only way to finish. " +
-    "The harness checks the diagnosis and tells you what to fix if it is rejected.",
-  inputSchema: DIAGNOSIS_JSON_SCHEMA,
-  strict: true,
-};
+/**
+ * The submit_diagnosis tool. Every variant uses the default; the full-no-strict
+ * and full-no-definitions variants (variants.ts) each turn one option off.
+ */
+export function submitSpec(o: { strict: boolean; definitions: boolean } = { strict: true, definitions: true }): ToolSpec {
+  return {
+    name: SUBMIT_DIAGNOSIS,
+    description:
+      "Finish the investigation with your diagnosis. This is the only way to finish. " +
+      "The harness checks the diagnosis and tells you what to fix if it is rejected.",
+    inputSchema: o.definitions ? DIAGNOSIS_JSON_SCHEMA : DIAGNOSIS_JSON_SCHEMA_NO_DEFINITIONS,
+    ...(o.strict ? { strict: true } : {}),
+  };
+}
+
+export const SUBMIT_SPEC: ToolSpec = submitSpec();
 
 export function formatExec(r: ExecResult): string {
   const parts: string[] = [];
@@ -53,14 +61,16 @@ const isFailure = (r: ExecResult) => r.exitCode !== 0 || r.timedOut || r.outputC
 // ---------------------------------------------------------------------------
 // The bare loop: one tool that passes a string to kubectl.
 // No allow-list and no truncation. The read-only ServiceAccount is the only
-// wall, so run this variant only against a throwaway cluster.
+// wall, so run this variant only against a throwaway cluster. The
+// full-no-tools variant uses it too, with credentials redacted.
 
 const PassthroughInput = z.object({ command: z.string().min(1) });
 
 /** A last-resort cap so one huge result can't break the model API call. Far above anything useful. */
 export const PASSTHROUGH_HARD_CAP = 200_000;
 
-export function passthroughTools(kubectl: Kubectl): ToolSet {
+export function passthroughTools(kubectl: Kubectl, opts: { redact?: boolean } = {}): ToolSet {
+  const clean = opts.redact ? redact : (s: string) => s;
   const spec: ToolSpec = {
     name: "kubectl",
     description:
@@ -89,7 +99,7 @@ export function passthroughTools(kubectl: Kubectl): ToolSet {
       }
       if (args.length === 0) return invalid("the command is empty");
       const exec = await kubectl.run(args);
-      const full = formatExec(exec);
+      const full = clean(formatExec(exec));
       const truncated = full.length > PASSTHROUGH_HARD_CAP;
       const content = truncated
         ? `${full.slice(0, PASSTHROUGH_HARD_CAP)}\n[cut at ${PASSTHROUGH_HARD_CAP} characters]`
@@ -201,8 +211,10 @@ export const COMPACT_SPECS: ToolSpec[] = [
   },
 ];
 
-export function compactTools(kubectl: Kubectl, policy: Policy, opts: { cap?: number; now?: () => number } = {}): ToolSet {
+export function compactTools(kubectl: Kubectl, policy: Policy, opts: { cap?: number; now?: () => number; redact?: boolean } = {}): ToolSet {
   const cap = opts.cap ?? DEFAULT_RESULT_CAP;
+  // Redaction is on unless turned off, which only the full-no-redaction variant does.
+  const clean = opts.redact === false ? (s: string) => s : redact;
   const now = opts.now ?? Date.now;
   const names = COMPACT_SPECS.map((s) => s.name);
 
@@ -213,11 +225,11 @@ export function compactTools(kubectl: Kubectl, policy: Policy, opts: { cap?: num
     const exec = await kubectl.run(built.argv);
     // Credentials come out first (redact.ts), so the cap can't leave half of one behind.
     if (isFailure(exec)) {
-      const content = redact(`kubectl failed: ${formatExec({ ...exec, stdout: "" })}`);
+      const content = clean(`kubectl failed: ${formatExec({ ...exec, stdout: "" })}`);
       return { content, isError: true, decision: "allowed", rawChars: content.length, truncated: false, exec, checked };
     }
     // kubectl prints "No resources found" to stderr with exit code 0.
-    const full = redact(shape(exec.stdout).trimEnd() || exec.stderr.trim() || "[no output]");
+    const full = clean(shape(exec.stdout).trimEnd() || exec.stderr.trim() || "[no output]");
     const capped = cut(full, cap, cutShape, hint);
     return { content: capped.text, isError: false, decision: "allowed", rawChars: full.length, truncated: capped.truncated, exec, checked };
   }

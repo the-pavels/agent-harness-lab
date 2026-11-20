@@ -39,7 +39,7 @@ test("the table counts passes per harness and per scenario, bare loop first", ()
     run("02-b", "bare", true, { toolCalls: 5 }),
   ]);
   const lines = table.split("\n");
-  assert.match(lines[2]!, /^\| Bare loop \| 2\/3 \| 1\/2 \| 7\.0 \| 10,000 \| \$0\.050 \| 1 \| 1 \| 1 \/ 0 \|$/);
+  assert.match(lines[2]!, /^\| Bare loop \| 2\/3 \| 1\/2 \| 7\.0 \| 10,000 \| \$0\.050 \| 1 \| 1 \| – \| 1 \/ 0 \|$/);
   assert.match(lines[3]!, /^\| Full harness \| 3\/3 \| 2\/2 \| 4\.0 \|/);
   assert.ok(lines.includes("| 01-a | 1/2 | 2/2 |"));
   assert.ok(lines.includes("| 02-b | 1/1 | 1/1 |"));
@@ -52,4 +52,16 @@ test("a model API error is listed but not counted", () => {
   assert.match(table, /\| Full harness \| 1\/1 \|/);
   assert.match(table, /1 graded run, 1 more not counted \(model API error\)/);
   assert.match(table, /- t-err: model API error, not counted/);
+});
+
+test("variants without a part follow full, in a fixed order, and count schema rejections", () => {
+  const table = report([
+    run("01-a", "full-no-tools", true),
+    run("01-a", "full-no-strict", true, { schemaRejections: 2 }),
+    run("01-a", "full", true, { schemaRejections: 0 }),
+    run("01-a", "bare", true),
+  ]);
+  const names = table.split("\n").slice(2, 6).map((l) => l.split(" | ")[0]);
+  assert.deepEqual(names, ["| Bare loop", "| Full harness", "| Full harness, submit not strict", "| Full harness with kubectl passthrough (no allow-list or caps)"]);
+  assert.match(table, /\| Full harness, submit not strict \| 1\/1 \|.*\| 2 \| 0 \/ 0 \|$/m);
 });

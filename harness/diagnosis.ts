@@ -115,5 +115,14 @@ function withoutLengthLimits(v: unknown): unknown {
   if (v === null || typeof v !== "object") return v;
   return Object.fromEntries(Object.entries(v).filter(([k]) => k !== "minLength" && k !== "maxLength").map(([k, x]) => [k, withoutLengthLimits(x)]));
 }
-const { $schema: _ignored, ...schema } = z.toJSONSchema(Diagnosis);
-export const DIAGNOSIS_JSON_SCHEMA = withoutLengthLimits(schema) as Record<string, unknown>;
+function modelSchema(d: z.ZodType): Record<string, unknown> {
+  const { $schema: _ignored, ...schema } = z.toJSONSchema(d);
+  return withoutLengthLimits(schema) as Record<string, unknown>;
+}
+export const DIAGNOSIS_JSON_SCHEMA = modelSchema(Diagnosis);
+
+// The same schema with the category field as it was before each category got a
+// definition: names only. For the full-no-definitions variant (variants.ts).
+export const DIAGNOSIS_JSON_SCHEMA_NO_DEFINITIONS = modelSchema(
+  Diagnosis.extend({ category: z.enum(CATEGORIES).nullable().describe("The kind of fault. Null unless status is diagnosed.") }),
+);

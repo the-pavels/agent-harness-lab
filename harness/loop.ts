@@ -2,7 +2,7 @@
 // set and the extra checks on submit.
 import { Budget, type Limits } from "./budget.ts";
 import { checkDiagnosis, harnessInconclusive, type Diagnosis } from "./diagnosis.ts";
-import { ModelApiError, type Message, type Model, type ModelReply, type ModelRequest, type ToolResult } from "./model.ts";
+import { ModelApiError, type Message, type Model, type ModelReply, type ModelRequest, type ToolResult, type ToolSpec } from "./model.ts";
 import { alertMessage } from "./prompt.ts";
 import { SUBMIT_DIAGNOSIS, SUBMIT_SPEC, type ToolSet } from "./tools.ts";
 import type { EventLog } from "./transcript.ts";
@@ -29,6 +29,10 @@ export type Verifier = (diagnosis: Diagnosis, evidence: Evidence) => string[];
 export type RunOptions = {
   model: Model;
   tools: ToolSet;
+  // The variant's name for the transcript (variants.ts); defaults to the tool set's.
+  variant?: string;
+  // The submit_diagnosis tool the model sees; defaults to SUBMIT_SPEC.
+  submit?: ToolSpec;
   system: string;
   alert: string;
   limits: Limits;
@@ -77,17 +81,19 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
   // The same system prompt and tools on every turn, and messages are only ever
   // appended: models with preserved thinking reject a replayed thinking block
   // whose conversation prefix changed, and the prompt cache needs it too.
-  const tools = [...o.tools.specs, SUBMIT_SPEC];
+  const tools = [...o.tools.specs, o.submit ?? SUBMIT_SPEC];
 
   o.transcript.write({
     type: "run_start",
-    variant: o.tools.variant,
+    variant: o.variant ?? o.tools.variant,
     model: o.model.name,
     ...(o.model.settings ? { model_settings: o.model.settings } : {}),
     limits: o.limits,
     system: o.system,
     alert: o.alert,
     tools: tools.map((t) => t.name),
+    // Exactly what the model is offered, so a run shows which variant's tools it had.
+    tool_specs: tools,
   });
 
   const finish = (outcome: Outcome, diagnosis: Diagnosis): RunResult => {

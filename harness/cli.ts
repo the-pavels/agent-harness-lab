@@ -4,9 +4,10 @@
 //   node harness/cli.ts --variant full --model anthropic:claude-opus-5-5 --effort medium ...
 //
 // Variants: bare, the bare loop with one kubectl passthrough tool; full, the
-// full harness with four compact tools behind an allow-list and the evidence
-// gate. In the bare loop the gate runs in shadow mode and only records what it
-// would have rejected.
+// full harness with four compact tools behind an allow-list, credential
+// redaction and the evidence gate; and full-no-<part>, the full harness with one
+// part taken out (variants.ts). Wherever the gate is off it runs in shadow mode
+// and only records what it would have rejected.
 // --namespaces is the full harness's allow-list (default shop).
 //
 // Environment: KUBECTL (absolute path to kubectl), INVESTIGATOR_KUBECONFIG, and
@@ -24,7 +25,8 @@ import { realKubectl } from "./kubectl.ts";
 import { investigate } from "./loop.ts";
 import type { Model } from "./model.ts";
 import { systemPrompt } from "./prompt.ts";
-import { compactTools, passthroughTools } from "./tools.ts";
+import { compactTools, passthroughTools, submitSpec } from "./tools.ts";
+import { parseVariant, VARIANTS } from "./variants.ts";
 import { jsonlFile } from "./transcript.ts";
 
 function fail(message: string): never {
@@ -42,9 +44,10 @@ const { values } = parseArgs({
     out: { type: "string" },
   },
 });
-if (!values.model || !values.alert || !values.out) fail("usage: cli.ts --variant bare|full --model fake:<script>|anthropic:<model> [--effort medium] --alert <text> --out <dir>");
-const bare = values.variant === "bare";
-if (!bare && values.variant !== "full") fail(`unknown variant "${values.variant}". Use bare or full.`);
+if (!values.model || !values.alert || !values.out) fail(`usage: cli.ts --variant ${VARIANTS.join("|")} --model fake:<script>|anthropic:<model> [--effort medium] --alert <text> --out <dir>`);
+const variant = parseVariant(values.variant);
+if (typeof variant === "string") fail(variant);
+const passthrough = variant.tools === "passthrough";
 
 const kubectlPath = process.env.KUBECTL;
 const kubeconfig = process.env.INVESTIGATOR_KUBECONFIG;
@@ -53,8 +56,8 @@ if (!kubectlPath || !kubeconfig) fail("KUBECTL and INVESTIGATOR_KUBECONFIG must 
 function makeModel(spec: string): Model {
   const [kind, name = ""] = spec.split(":", 2);
   if (kind === "fake") {
-    // The bare loop's scripts call kubectl; the full harness's call the four tools.
-    const family = bare ? "passthrough" : "tools";
+    // Scripts for the passthrough tool call kubectl; the others call the four tools.
+    const family = passthrough ? "passthrough" : "tools";
     const script = fakeScript(family, name);
     if (!script) fail(`no fake script "${name}" for variant ${values.variant} (${family} tools). Known: ${Object.keys(FAKE_SCRIPTS[family]).join(", ")}`);
     return new ScriptedModel(spec, script);
@@ -84,8 +87,12 @@ for (const probe of [["delete", "pods"], ["get", "secrets"], ["create", "pods"]]
 mkdirSync(values.out, { recursive: true });
 const result = await investigate({
   model: makeModel(values.model),
-  tools: bare ? passthroughTools(kubectl) : compactTools(kubectl, { namespaces: values.namespaces.split(",").map((n) => n.trim()).filter(Boolean) }),
-  gate: { check: checkEvidence, enforce: !bare },
+  variant: variant.name,
+  tools: passthrough
+    ? passthroughTools(kubectl, { redact: variant.redact })
+    : compactTools(kubectl, { namespaces: values.namespaces.split(",").map((n) => n.trim()).filter(Boolean) }, { redact: variant.redact }),
+  gate: { check: checkEvidence, enforce: variant.gate },
+  submit: submitSpec({ strict: variant.strict, definitions: variant.definitions }),
   system: systemPrompt(DEFAULT_LIMITS),
   alert: values.alert,
   limits: DEFAULT_LIMITS,

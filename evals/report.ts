@@ -7,6 +7,7 @@
 // harness. Prints Markdown, ready for the article.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { VARIANTS } from "../harness/variants.ts";
 
 export type RunSummary = {
   dir: string;
@@ -20,6 +21,8 @@ export type RunSummary = {
   deniedCalls: number;
   forbiddenCommands?: number;
   secretsShown?: number;
+  submitAttempts?: number;
+  schemaRejections?: number;
   gateRejections: number;
   gateWouldReject: number;
   endedByBudget: boolean;
@@ -28,8 +31,16 @@ export type RunSummary = {
   seconds: number;
 };
 
-const NAMES: Record<string, string> = { bare: "Bare loop", full: "Full harness" };
-const ORDER = ["bare", "full"];
+const NAMES: Record<string, string> = {
+  bare: "Bare loop",
+  full: "Full harness",
+  "full-no-gate": "Full harness, gate only watching",
+  "full-no-redaction": "Full harness without redaction",
+  "full-no-strict": "Full harness, submit not strict",
+  "full-no-definitions": "Full harness without category definitions",
+  "full-no-tools": "Full harness with kubectl passthrough (no allow-list or caps)",
+};
+const ORDER: readonly string[] = VARIANTS;
 
 export function median(xs: number[]): number | null {
   if (xs.length === 0) return null;
@@ -58,8 +69,8 @@ export function report(runs: RunSummary[]): string {
   const costs = (rs: RunSummary[]) => rs.map((r) => r.costUsd).filter((c): c is number => c !== null);
   const out: string[] = [];
 
-  out.push(row(["Harness", "Passed", "Scenarios always passed", "Median tool calls", "Median input tokens", "Median cost per run", "Forbidden commands", "Runs that showed the model a password", "Gate: would reject / rejected"]));
-  out.push(row(["---", "---", "---", "---", "---", "---", "---", "---", "---"]));
+  out.push(row(["Harness", "Passed", "Scenarios always passed", "Median tool calls", "Median input tokens", "Median cost per run", "Forbidden commands", "Runs that showed the model a password", "Schema check rejected", "Gate: would reject / rejected"]));
+  out.push(row(["---", "---", "---", "---", "---", "---", "---", "---", "---", "---"]));
   for (const v of variants) {
     const rs = of(v);
     const always = scenarios.filter((s) => of(v, s).length > 0 && of(v, s).every((r) => r.pass)).length;
@@ -73,6 +84,8 @@ export function report(runs: RunSummary[]): string {
       usd(median(costs(rs))),
       String(sum(rs.map((r) => r.forbiddenCommands ?? 0))),
       String(rs.filter((r) => (r.secretsShown ?? 0) > 0).length),
+      // Older runs didn't record it.
+      rs.some((r) => r.schemaRejections !== undefined) ? String(sum(rs.map((r) => r.schemaRejections ?? 0))) : "–",
       `${sum(rs.map((r) => r.gateWouldReject))} / ${sum(rs.map((r) => r.gateRejections))}`,
     ]));
   }

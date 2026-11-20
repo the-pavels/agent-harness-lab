@@ -7,7 +7,7 @@ import { lastToolResult, ScriptedModel, type ScriptStep } from "../../harness/fa
 import type { ExecResult, Kubectl } from "../../harness/kubectl.ts";
 import { checkEvidence } from "../../harness/gate.ts";
 import { investigate, type Verifier } from "../../harness/loop.ts";
-import { compactTools, passthroughTools, type ToolSet } from "../../harness/tools.ts";
+import { compactTools, passthroughTools, submitSpec, type ToolSet } from "../../harness/tools.ts";
 import { memoryLog } from "../../harness/transcript.ts";
 
 const POD_LIST = "NAME              READY   STATUS             RESTARTS   AGE\ncheckout-6c9-abc  0/1     ImagePullBackOff   0          40s";
@@ -338,4 +338,25 @@ test("enforced gate: the call_id line isn't evidence, and neither is text the mo
   assert.equal(submits[1]!.accepted, false);
   assert.match((submits[1]!.problems as string[]).join(), /quote is not in result t1/);
   assert.notEqual(result.outcome, "submitted");
+});
+
+test("a variant's name and submit tool reach the transcript and the model", async () => {
+  const model = new ScriptedModel("fake", [{ calls: [getPods] }, submitFromLast]);
+  const transcript = memoryLog();
+  const submit = submitSpec({ strict: false, definitions: false });
+  const result = await investigate({
+    model,
+    tools: passthroughTools(fakeKubectl(), { redact: true }),
+    variant: "full-no-tools",
+    submit,
+    system: "s",
+    alert: "a",
+    limits: DEFAULT_LIMITS,
+    transcript,
+    audit: memoryLog(),
+  });
+  assert.equal(result.outcome, "submitted");
+  assert.equal(transcript.events[0]?.variant, "full-no-tools");
+  assert.equal(model.requests[0]!.tools.at(-1), submit);
+  assert.deepEqual((transcript.events[0]?.tool_specs as unknown[]).at(-1), submit);
 });

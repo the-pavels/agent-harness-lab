@@ -3,15 +3,20 @@
 //   node evals/suite.ts --model anthropic:claude-opus-5-5 --trials 3
 //   node evals/suite.ts --model fake --trials 1        the hand solutions, free
 //
+//   node evals/suite.ts --model anthropic:claude-haiku-5-5 --trials 10 \
+//     --variants bare,full,full-no-gate,full-no-redaction,full-no-strict,full-no-definitions,full-no-tools
+//
 // Each scenario is set up once and every run reuses it: the investigator can't
-// change the cluster, so all runs of a scenario see the same fault. The two
-// harnesses take turns, so drift in the cluster hits both alike. Results go to
-// runs/suite-<time>/, one folder per run, and the table to report.md there.
+// change the cluster, so all runs of a scenario see the same fault. The
+// variants (harness/variants.ts) take turns, so drift in the cluster hits all
+// of them alike. Results go to runs/suite-<time>/, one folder per run, and the
+// table to report.md there.
 // Ends with the healthy shop restored.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { parseVariant } from "../harness/variants.ts";
 import { readRuns, report } from "./report.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -34,6 +39,10 @@ const model = values.model ?? fail("--model is required: anthropic:claude-opus-5
 const trials = Number(values.trials);
 if (!Number.isInteger(trials) || trials < 1) fail("--trials must be a whole number, 1 or more");
 const variants = values.variants.split(",").map((v) => v.trim()).filter(Boolean);
+for (const v of variants) {
+  const parsed = parseVariant(v);
+  if (typeof parsed === "string") fail(parsed);
+}
 const all = readdirSync(join(ROOT, "scenarios")).filter((d) => existsSync(join(ROOT, "scenarios", d, "expected.json"))).sort();
 const scenarios = values.scenarios ? values.scenarios.split(",").map((s) => s.trim()) : all;
 for (const s of scenarios) if (!all.includes(s)) fail(`no scenario "${s}"`);

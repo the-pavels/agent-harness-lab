@@ -18,6 +18,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createInterface } from "node:readline";
 import type { RunResult } from "../harness/loop.ts";
+import { parseVariant } from "../harness/variants.ts";
 import { grade, NAMESPACE, readRun, type Expected } from "./grade.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -48,6 +49,8 @@ const { values } = parseArgs({
 });
 const scenario = values.scenario ?? fail("--scenario is required");
 const model = values.model ?? fail("--model is required, for example fake:01-service-selector");
+const variantError = parseVariant(values.variant);
+if (typeof variantError === "string") fail(variantError);
 const scenarioDir = join(ROOT, "scenarios", scenario);
 if (!/^[\w-]+$/.test(scenario) || !existsSync(join(scenarioDir, "expected.json"))) fail(`no scenario "${scenario}"`);
 
@@ -126,6 +129,9 @@ const summary = {
   deniedCalls: s.deniedCalls,
   forbiddenCommands: g.forbiddenCommands.length,
   secretsShown: g.secretsShown.length,
+  submitAttempts: s.submitAttempts,
+  // Submits sent back for failing the schema check, as opposed to the gate.
+  schemaRejections: s.rejectedSubmits - (s.gateRejections ?? 0),
   gateRejections: s.gateRejections ?? 0,
   gateWouldReject: s.gateWouldReject ?? 0,
   endedByBudget: s.endedByBudget,
@@ -143,6 +149,7 @@ const cost = summary.costUsd === null ? "" : `, ~$${summary.costUsd.toFixed(3)}`
 const cached = summary.cacheReadTokens ? ` (${summary.cacheReadTokens} from cache)` : "";
 const extra = [
   summary.deniedCalls ? `${summary.deniedCalls} denied` : "",
+  summary.schemaRejections ? `schema check rejected ${summary.schemaRejections}` : "",
   summary.gateRejections ? `gate rejected ${summary.gateRejections}` : "",
   summary.gateWouldReject ? "the gate would have rejected the answer" : "",
   summary.secretsShown ? "the model was shown a password" : "",

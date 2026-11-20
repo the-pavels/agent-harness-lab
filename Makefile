@@ -183,19 +183,22 @@ MODEL   ?= fake:$(SCENARIO)
 EFFORT  ?= medium
 EVAL_FLAGS ?=
 eval: node_modules $(KUBECTL) sandbox-images
-	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=full|bare] [MODEL=fake:<script>|anthropic:claude-opus-5-5|anthropic:claude-haiku-5-5] [EFFORT=medium]"; exit 1; }
+	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=full|bare|full-no-<part>] [MODEL=fake:<script>|anthropic:claude-opus-5-5|anthropic:claude-haiku-5-5] [EFFORT=medium]"; exit 1; }
 	node evals/run.ts --scenario $(SCENARIO) --variant $(VARIANT) --model $(MODEL) --effort $(EFFORT) $(EVAL_FLAGS)
 
-# Every scenario, both harnesses, TRIALS runs each, then the results table in
-# runs/suite-<time>/report.md. Each scenario is set up once for all its runs.
+# Every scenario, each variant in VARIANTS, TRIALS runs each, then the results
+# table in runs/suite-<time>/report.md. Each scenario is set up once for all its
+# runs. VARIANTS can also name full-no-<part> variants (harness/variants.ts).
 #   make suite MODEL=anthropic:claude-opus-5-5 TRIALS=3
 #   make suite MODEL=fake TRIALS=1      the hand solutions, no API calls
+#   make suite MODEL=anthropic:claude-haiku-5-5 TRIALS=10 VARIANTS=full,full-no-gate
 # make report DIR="runs/suite-<time> ..." prints the table again, over one or more folders.
 # make regrade DIR="runs/suite-<time> ..." grades finished runs again with the current checks.
 TRIALS ?= 3
+VARIANTS ?= bare,full
 suite: node_modules $(KUBECTL) sandbox-images
-	@[ -n "$(MODEL)" ] && [ "$(MODEL)" != "fake:" ] || { echo "usage: make suite MODEL=anthropic:claude-opus-5-5|anthropic:claude-haiku-5-5|fake [TRIALS=3] [EFFORT=medium]"; exit 1; }
-	node evals/suite.ts --model $(MODEL) --trials $(TRIALS) --effort $(EFFORT)
+	@[ -n "$(MODEL)" ] && [ "$(MODEL)" != "fake:" ] || { echo "usage: make suite MODEL=anthropic:claude-opus-5-5|anthropic:claude-haiku-5-5|fake [TRIALS=3] [VARIANTS=bare,full] [EFFORT=medium]"; exit 1; }
+	node evals/suite.ts --model $(MODEL) --trials $(TRIALS) --variants $(VARIANTS) --effort $(EFFORT)
 
 report: node_modules
 	@[ -n "$(DIR)" ] || { echo "usage: make report DIR=runs/suite-<time>"; exit 1; }
