@@ -15,6 +15,7 @@ export const CATEGORIES = [
   "service_selector_mismatch",
   "unschedulable",
   "storage_unbound",
+  "wrong_config_value",
   "other",
 ] as const;
 
@@ -51,7 +52,7 @@ export const Diagnosis = z.object({
   // Each category defined, because the names alone leave room for two readings:
   // a ConfigMap that exists but lacks a setting is not a missing config object.
   category: z.enum(CATEGORIES).nullable().describe(
-    "The kind of fault. Null unless status is diagnosed. " +
+    "The kind of fault. Null unless status is diagnosed. Use the most specific category that fits. " +
       "image_pull: the image can't be pulled, so the container never starts. " +
       "missing_config_object: the container can't be created because a ConfigMap or Secret the pod spec references doesn't exist. " +
       "app_crash: the container starts, then exits with an error. " +
@@ -60,6 +61,7 @@ export const Diagnosis = z.object({
       "service_selector_mismatch: a Service's selector doesn't match the pods that should serve it. " +
       "unschedulable: pods stay Pending because no node can take them. " +
       "storage_unbound: a PersistentVolumeClaim stays unbound, so the pods that mount it can't start. " +
+      "wrong_config_value: the app keeps running, but a setting it reads (an address, port, name or credential) is wrong, so its requests fail. " +
       "other: a fault none of these describe.",
   ),
   resource: Resource.nullable().describe("The object at fault. Required when status is diagnosed."),

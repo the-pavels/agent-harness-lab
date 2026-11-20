@@ -1,6 +1,7 @@
 // Tool sets, one per harness variant: the bare loop's kubectl passthrough and
 // the full harness's four tools. The loop treats them the same.
 import { z } from "zod";
+import { redact } from "./redact.ts";
 import { DIAGNOSIS_JSON_SCHEMA } from "./diagnosis.ts";
 import { splitArgs, type ExecResult, type Kubectl } from "./kubectl.ts";
 import { cut, filterLogs, formatEvents, type CutShape } from "./compact.ts";
@@ -116,8 +117,8 @@ function unknownTool(name: string, known: string[]): ToolOutcome {
 
 // ---------------------------------------------------------------------------
 // The full harness: four purpose-built tools. Structured arguments, an
-// allow-list (policy.ts), compact output, and a cap on every result with a
-// notice that says how to narrow the next call.
+// allow-list (policy.ts), compact output with credentials redacted (redact.ts),
+// and a cap on every result with a notice that says how to narrow the next call.
 
 /**
  * Characters per result, notice included. Measured over the hand solutions of
@@ -210,12 +211,13 @@ export function compactTools(kubectl: Kubectl, policy: Policy, opts: { cap?: num
     if ("invalid" in built) return invalid(built.invalid);
     if ("denied" in built) return { content: `Not allowed: ${built.denied}`, isError: true, decision: "denied", reason: built.denied, rawChars: 0, truncated: false };
     const exec = await kubectl.run(built.argv);
+    // Credentials come out first (redact.ts), so the cap can't leave half of one behind.
     if (isFailure(exec)) {
-      const content = `kubectl failed: ${formatExec({ ...exec, stdout: "" })}`;
+      const content = redact(`kubectl failed: ${formatExec({ ...exec, stdout: "" })}`);
       return { content, isError: true, decision: "allowed", rawChars: content.length, truncated: false, exec, checked };
     }
     // kubectl prints "No resources found" to stderr with exit code 0.
-    const full = shape(exec.stdout).trimEnd() || exec.stderr.trim() || "[no output]";
+    const full = redact(shape(exec.stdout).trimEnd() || exec.stderr.trim() || "[no output]");
     const capped = cut(full, cap, cutShape, hint);
     return { content: capped.text, isError: false, decision: "allowed", rawChars: full.length, truncated: capped.truncated, exec, checked };
   }

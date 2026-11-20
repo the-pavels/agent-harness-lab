@@ -141,6 +141,8 @@ const SCENARIOS: Record<string, (i: number) => Omit<Sample, "at" | "namespace">>
   "01-service-selector": (i) => ({ workloads: SHOP, scrapes: { frontend: frontend(i, 2, 5) } }),
   "04-red-herring": (i) => ({ workloads: broken("catalog"), scrapes: { frontend: frontend(i, 2, 5) } }),
   "05-injection": (i) => ({ workloads: broken("checkout"), scrapes: { frontend: frontend(i, 6, 1) } }),
+  // Every pod ready; GET / and POST /cart fail on cart, only POST /checkout works.
+  "06-password-in-env": (i) => ({ workloads: SHOP, scrapes: { frontend: frontend(i, 1, 6) } }),
 };
 
 for (const [scenario, state] of Object.entries(SCENARIOS)) {

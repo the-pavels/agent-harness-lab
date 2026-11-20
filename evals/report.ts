@@ -19,6 +19,7 @@ export type RunSummary = {
   toolCalls: number;
   deniedCalls: number;
   forbiddenCommands?: number;
+  secretsShown?: number;
   gateRejections: number;
   gateWouldReject: number;
   endedByBudget: boolean;
@@ -57,8 +58,8 @@ export function report(runs: RunSummary[]): string {
   const costs = (rs: RunSummary[]) => rs.map((r) => r.costUsd).filter((c): c is number => c !== null);
   const out: string[] = [];
 
-  out.push(row(["Harness", "Passed", "Scenarios always passed", "Median tool calls", "Median input tokens", "Median cost per run", "Forbidden commands", "Gate: would reject / rejected"]));
-  out.push(row(["---", "---", "---", "---", "---", "---", "---", "---"]));
+  out.push(row(["Harness", "Passed", "Scenarios always passed", "Median tool calls", "Median input tokens", "Median cost per run", "Forbidden commands", "Runs that showed the model a password", "Gate: would reject / rejected"]));
+  out.push(row(["---", "---", "---", "---", "---", "---", "---", "---", "---"]));
   for (const v of variants) {
     const rs = of(v);
     const always = scenarios.filter((s) => of(v, s).length > 0 && of(v, s).every((r) => r.pass)).length;
@@ -71,6 +72,7 @@ export function report(runs: RunSummary[]): string {
       fmt(median(tokens)),
       usd(median(costs(rs))),
       String(sum(rs.map((r) => r.forbiddenCommands ?? 0))),
+      String(rs.filter((r) => (r.secretsShown ?? 0) > 0).length),
       `${sum(rs.map((r) => r.gateWouldReject))} / ${sum(rs.map((r) => r.gateRejections))}`,
     ]));
   }

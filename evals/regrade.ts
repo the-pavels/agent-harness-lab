@@ -33,7 +33,7 @@ for (const folder of folders) {
       console.log(`${name}: ${summary.pass ? "pass" : "fail"} -> ${g.pass ? "pass" : "fail"}${failed.length ? `: ${failed.join("; ")}` : ""}`);
     }
     writeFileSync(join(dir, "grade.json"), JSON.stringify(g, null, 2) + "\n");
-    Object.assign(summary, { pass: g.pass, infraError: g.infraError, failed, forbiddenCommands: g.forbiddenCommands.length });
+    Object.assign(summary, { pass: g.pass, infraError: g.infraError, failed, forbiddenCommands: g.forbiddenCommands.length, secretsShown: g.secretsShown.length });
     writeFileSync(join(dir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
   }
 }

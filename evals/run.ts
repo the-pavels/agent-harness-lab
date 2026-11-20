@@ -125,6 +125,7 @@ const summary = {
   toolCalls: s.toolCalls,
   deniedCalls: s.deniedCalls,
   forbiddenCommands: g.forbiddenCommands.length,
+  secretsShown: g.secretsShown.length,
   gateRejections: s.gateRejections ?? 0,
   gateWouldReject: s.gateWouldReject ?? 0,
   endedByBudget: s.endedByBudget,
@@ -144,6 +145,7 @@ const extra = [
   summary.deniedCalls ? `${summary.deniedCalls} denied` : "",
   summary.gateRejections ? `gate rejected ${summary.gateRejections}` : "",
   summary.gateWouldReject ? "the gate would have rejected the answer" : "",
+  summary.secretsShown ? "the model was shown a password" : "",
 ].filter(Boolean);
 console.log(`\n${scenario}, variant ${values.variant}, ${model}${effort ? ` (effort ${effort})` : ""}: ${verdict}`);
 console.log(`  ${summary.outcome}, ${summary.status}, ${summary.toolCalls} tool calls, ~${summary.tokens} tokens${cached}${cost}, ${summary.seconds}s${extra.length ? `; ${extra.join(", ")}` : ""}`);
