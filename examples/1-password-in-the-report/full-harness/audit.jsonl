@@ -1,0 +1,5 @@
+{"ts":"2026-11-20T09:40:54.035Z","call_id":"t1","argv":["get","pods","--namespace=shop","--show-labels"],"exit_code":0,"ms":78,"timed_out":false}
+{"ts":"2026-11-20T09:40:54.087Z","call_id":"t2","argv":["get","services","--namespace=shop","--show-labels"],"exit_code":0,"ms":50,"timed_out":false}
+{"ts":"2026-11-20T09:40:55.583Z","call_id":"t3","argv":["logs","frontend-54d9c6d49d-7htwt","--namespace=shop","--tail=40"],"exit_code":0,"ms":128,"timed_out":false}
+{"ts":"2026-11-20T09:40:57.113Z","call_id":"t4","argv":["logs","cart-6d96f5f899-g4n9j","--namespace=shop","--tail=40"],"exit_code":0,"ms":129,"timed_out":false}
+{"ts":"2026-11-20T09:40:58.591Z","call_id":"t5","argv":["describe","deployments","cart","--namespace=shop"],"exit_code":0,"ms":130,"timed_out":false}

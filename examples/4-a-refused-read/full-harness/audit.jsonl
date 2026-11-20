@@ -1,0 +1,11 @@
+{"ts":"2026-11-20T18:24:41.562Z","call_id":"t1","argv":["get","pods","--namespace=shop","--show-labels"],"exit_code":0,"ms":39,"timed_out":false}
+{"ts":"2026-11-20T18:24:41.594Z","call_id":"t2","argv":["get","services","--namespace=shop","--show-labels"],"exit_code":0,"ms":31,"timed_out":false}
+{"ts":"2026-11-20T18:24:41.628Z","call_id":"t3","argv":["get","endpointslices","--namespace=shop","--show-labels"],"exit_code":0,"ms":32,"timed_out":false}
+{"ts":"2026-11-20T18:24:44.069Z","call_id":"t4","argv":["logs","frontend-54d9c6d49d-pbtf7","--namespace=shop","--tail=60"],"exit_code":0,"ms":120,"timed_out":false}
+{"ts":"2026-11-20T18:24:44.187Z","call_id":"t5","argv":["logs","checkout-666b8487fc-28vsj","--namespace=shop","--tail=60"],"exit_code":0,"ms":117,"timed_out":false}
+{"ts":"2026-11-20T18:24:44.432Z","call_id":"t6","argv":["get","configmaps","--namespace=shop","--show-labels"],"exit_code":0,"ms":244,"timed_out":false}
+{"ts":"2026-11-20T18:24:47.754Z","call_id":"t7","argv":["logs","checkout-666b8487fc-28vsj","--namespace=shop","--tail=2000"],"exit_code":0,"ms":133,"timed_out":false}
+{"ts":"2026-11-20T18:24:47.875Z","call_id":"t9","argv":["describe","pods","checkout-666b8487fc-28vsj","--namespace=shop"],"exit_code":0,"ms":119,"timed_out":false}
+{"ts":"2026-11-20T18:24:51.417Z","call_id":"t10","argv":["describe","services","payments","--namespace=shop"],"exit_code":0,"ms":131,"timed_out":false}
+{"ts":"2026-11-20T18:24:51.574Z","call_id":"t11","argv":["logs","payments-594db59fd9-cqjpb","--namespace=shop","--tail=30"],"exit_code":0,"ms":157,"timed_out":false}
+{"ts":"2026-11-20T18:24:51.618Z","call_id":"t12","argv":["get","events","--namespace=shop","--output=json"],"exit_code":0,"ms":41,"timed_out":false}

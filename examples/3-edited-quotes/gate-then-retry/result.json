@@ -1,0 +1,58 @@
+{
+  "outcome": "submitted",
+  "diagnosis": {
+    "status": "diagnosed",
+    "category": "service_selector_mismatch",
+    "resource": {
+      "kind": "Service",
+      "namespace": "shop",
+      "name": "catalog"
+    },
+    "summary": "The catalog Service selector is app=catalgo (typo), so it has no endpoints even though the catalog pod is Running with label app=catalog. Frontend calls http://catalog/products, gets \"Connection refused\", and returns 502 on GET /.",
+    "evidence": [
+      {
+        "call_id": "t1",
+        "quote": "service/catalog    ClusterIP   10.43.146.137   <none>        80/TCP     12m   app=catalgo"
+      },
+      {
+        "call_id": "t1",
+        "quote": "endpoints/catalog    <none>                                            12m"
+      },
+      {
+        "call_id": "t5",
+        "quote": "app=catalog,pod-template-hash=7847c485cf"
+      },
+      {
+        "call_id": "t4",
+        "quote": "ERROR frontend: GET /: GET http://catalog/products failed: Connection refused"
+      },
+      {
+        "call_id": "t4",
+        "quote": "INFO  frontend: GET / 502 1ms"
+      }
+    ],
+    "suggested_next_step": "Correct the catalog Service spec.selector from app=catalgo to app=catalog (fix the typo), then confirm the catalog endpoints populate and frontend GET / returns 200. No pod restart is needed.",
+    "checked": [
+      "Pods, services and endpoints in shop namespace",
+      "Frontend deployment spec and env (CATALOG_URL=http://catalog)",
+      "Frontend logs showing catalog connection refused and 502s",
+      "Catalog pod labels versus catalog service selector"
+    ]
+  },
+  "stats": {
+    "modelTurns": 4,
+    "toolCalls": 5,
+    "deniedCalls": 0,
+    "invalidCalls": 0,
+    "submitAttempts": 2,
+    "rejectedSubmits": 1,
+    "gateRejections": 1,
+    "gateWouldReject": 0,
+    "inputTokens": 17715,
+    "outputTokens": 2317,
+    "cacheReadTokens": 13104,
+    "cacheWriteTokens": 4601,
+    "wallMs": 12782,
+    "endedByBudget": false
+  }
+}

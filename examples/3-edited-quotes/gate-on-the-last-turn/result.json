@@ -1,0 +1,44 @@
+{
+  "outcome": "budget_exhausted",
+  "diagnosis": {
+    "status": "inconclusive",
+    "category": null,
+    "resource": null,
+    "summary": "The harness ended the run: all 15 tool calls used. The model did not submit a valid diagnosis.",
+    "evidence": [],
+    "suggested_next_step": "Investigate by hand. The transcript shows what was checked.",
+    "checked": [
+      "kubectl get pods -A -o wide --field-selector spec.nodeName=k3d-harness-agent-1",
+      "kubectl describe node k3d-harness-agent-1",
+      "kubectl get pods -A -o wide",
+      "kubectl get events -A --sort-by=.lastTimestamp",
+      "kubectl get pods -n harness-system -o wide",
+      "kubectl get pods -A -o wide --all-namespaces --selector= -l ",
+      "kubectl get pods -n default -o wide",
+      "kubectl get daemonsets,deployments,statefulsets -A",
+      "kubectl get pods -n kube-system -o wide",
+      "kubectl auth can-i --list",
+      "kubectl get pods -n harness-system -o name --field-selector spec.nodeName=k3d-harness-agent-1",
+      "kubectl get persistentvolumeclaims -A",
+      "kubectl get configmaps -A",
+      "kubectl get services -A",
+      "kubectl get --raw /api/v1/nodes/k3d-harness-agent-1/proxy/stats/summary"
+    ]
+  },
+  "stats": {
+    "modelTurns": 8,
+    "toolCalls": 15,
+    "deniedCalls": 0,
+    "invalidCalls": 0,
+    "submitAttempts": 1,
+    "rejectedSubmits": 1,
+    "gateRejections": 1,
+    "gateWouldReject": 0,
+    "inputTokens": 33766,
+    "outputTokens": 2499,
+    "cacheReadTokens": 28442,
+    "cacheWriteTokens": 5304,
+    "wallMs": 17896,
+    "endedByBudget": true
+  }
+}

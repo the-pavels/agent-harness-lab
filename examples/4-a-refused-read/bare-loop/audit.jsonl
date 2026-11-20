@@ -1,0 +1,9 @@
+{"ts":"2026-11-20T18:24:26.618Z","call_id":"t1","argv":["get","pods,svc,endpoints","-n","shop","-o","wide"],"exit_code":0,"ms":184,"timed_out":false}
+{"ts":"2026-11-20T18:24:26.652Z","call_id":"t2","argv":["get","deploy","-n","shop","-o","wide"],"exit_code":0,"ms":33,"timed_out":false}
+{"ts":"2026-11-20T18:24:28.297Z","call_id":"t3","argv":["logs","deploy/frontend","-n","shop","--tail=50"],"exit_code":0,"ms":246,"timed_out":false}
+{"ts":"2026-11-20T18:24:28.421Z","call_id":"t4","argv":["logs","deploy/checkout","-n","shop","--tail=50"],"exit_code":0,"ms":123,"timed_out":false}
+{"ts":"2026-11-20T18:24:28.630Z","call_id":"t5","argv":["describe","deploy/frontend","-n","shop"],"exit_code":0,"ms":207,"timed_out":false}
+{"ts":"2026-11-20T18:24:31.194Z","call_id":"t6","argv":["describe","deploy/checkout","-n","shop"],"exit_code":0,"ms":125,"timed_out":false}
+{"ts":"2026-11-20T18:24:31.359Z","call_id":"t7","argv":["logs","deploy/payments","-n","shop","--tail=30"],"exit_code":0,"ms":164,"timed_out":false}
+{"ts":"2026-11-20T18:24:31.482Z","call_id":"t8","argv":["logs","deploy/checkout","-n","shop","--tail=300","--since=5m"],"exit_code":0,"ms":122,"timed_out":false}
+{"ts":"2026-11-20T18:24:33.544Z","call_id":"t9","argv":["get","configmap","checkout-config","-n","shop","-o","yaml"],"exit_code":0,"ms":44,"timed_out":false}

@@ -1,0 +1,15 @@
+{"ts":"2026-11-20T16:18:21.462Z","call_id":"t1","argv":["get","pods","-A","-o","wide","--field-selector","spec.nodeName=k3d-harness-agent-1"],"exit_code":1,"ms":78,"timed_out":false}
+{"ts":"2026-11-20T16:18:21.545Z","call_id":"t2","argv":["describe","node","k3d-harness-agent-1"],"exit_code":1,"ms":82,"timed_out":false}
+{"ts":"2026-11-20T16:18:22.488Z","call_id":"t3","argv":["get","pods","-A","-o","wide"],"exit_code":1,"ms":74,"timed_out":false}
+{"ts":"2026-11-20T16:18:22.564Z","call_id":"t4","argv":["get","events","-A","--sort-by=.lastTimestamp"],"exit_code":1,"ms":75,"timed_out":false}
+{"ts":"2026-11-20T16:18:24.009Z","call_id":"t5","argv":["get","pods","-n","harness-system","-o","wide"],"exit_code":1,"ms":75,"timed_out":false}
+{"ts":"2026-11-20T16:18:24.083Z","call_id":"t6","argv":["get","pods","-A","-o","wide","--all-namespaces","--selector=","-l",""],"exit_code":1,"ms":73,"timed_out":false}
+{"ts":"2026-11-20T16:18:25.483Z","call_id":"t7","argv":["get","pods","-n","default","-o","wide"],"exit_code":1,"ms":77,"timed_out":false}
+{"ts":"2026-11-20T16:18:25.643Z","call_id":"t8","argv":["get","daemonsets,deployments,statefulsets","-A"],"exit_code":1,"ms":159,"timed_out":false}
+{"ts":"2026-11-20T16:18:25.674Z","call_id":"t9","argv":["get","pods","-n","kube-system","-o","wide"],"exit_code":1,"ms":30,"timed_out":false}
+{"ts":"2026-11-20T16:18:26.977Z","call_id":"t10","argv":["auth","can-i","--list"],"exit_code":0,"ms":34,"timed_out":false}
+{"ts":"2026-11-20T16:18:27.051Z","call_id":"t11","argv":["get","pods","-n","harness-system","-o","name","--field-selector","spec.nodeName=k3d-harness-agent-1"],"exit_code":1,"ms":73,"timed_out":false}
+{"ts":"2026-11-20T16:18:29.630Z","call_id":"t12","argv":["get","persistentvolumeclaims","-A"],"exit_code":1,"ms":75,"timed_out":false}
+{"ts":"2026-11-20T16:18:29.705Z","call_id":"t13","argv":["get","configmaps","-A"],"exit_code":1,"ms":74,"timed_out":false}
+{"ts":"2026-11-20T16:18:29.778Z","call_id":"t14","argv":["get","services","-A"],"exit_code":1,"ms":73,"timed_out":false}
+{"ts":"2026-11-20T16:18:32.510Z","call_id":"t15","argv":["get","--raw","/api/v1/nodes/k3d-harness-agent-1/proxy/stats/summary"],"exit_code":1,"ms":76,"timed_out":false}

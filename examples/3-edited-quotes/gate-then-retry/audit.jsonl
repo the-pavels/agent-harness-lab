@@ -1,0 +1,5 @@
+{"ts":"2026-11-20T15:48:13.098Z","call_id":"t1","argv":["get","pods,svc,endpoints","-n","shop","-o","wide"],"exit_code":0,"ms":208,"timed_out":false}
+{"ts":"2026-11-20T15:48:13.187Z","call_id":"t2","argv":["get","deploy,ingress","-n","shop","-o","wide"],"exit_code":0,"ms":88,"timed_out":false}
+{"ts":"2026-11-20T15:48:15.407Z","call_id":"t3","argv":["describe","deploy","frontend","-n","shop"],"exit_code":0,"ms":227,"timed_out":false}
+{"ts":"2026-11-20T15:48:15.569Z","call_id":"t4","argv":["logs","deploy/frontend","-n","shop","--tail=20"],"exit_code":0,"ms":161,"timed_out":false}
+{"ts":"2026-11-20T15:48:15.645Z","call_id":"t5","argv":["get","pods","-n","shop","-l","app=catalog","--show-labels"],"exit_code":0,"ms":75,"timed_out":false}
