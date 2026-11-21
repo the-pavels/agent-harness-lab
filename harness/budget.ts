@@ -2,7 +2,7 @@
 import type { Usage } from "./model.ts";
 
 export type Limits = {
-  maxToolCalls: number; // a published HolmesGPT test saw 5 to 12 per question; 15 leaves room
+  maxToolCalls: number; // a published test of another Kubernetes investigator saw 5 to 12 per question; 15 leaves room
   maxModelTurns: number; // stops a model that keeps replying without calling tools
   maxSeconds: number;
   maxTokens: number; // input + output, summed over turns (each turn re-sends the context)
