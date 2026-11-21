@@ -32,7 +32,7 @@ That was enough to find the wrong host, and the report quotes the redacted line.
 
 ## What it shows
 
-A model can recognise that something is sensitive and still repeat it, in the same report. The system prompt says nothing about credentials, so a prompt rule might reduce this; we didn't test one. Not showing the password worked in every run, because the harness decides what the model sees.
+A model can recognise that something is sensitive and still repeat it, in the same report. These runs' system prompt says nothing about credentials. A later follow-up added one line asking the model never to repeat a credential ([`results/credential-rule.md`](../../results/credential-rule.md)): Opus then kept the password out of 5 reports of 5, while Haiku still repeated it in 2 of 10 and wrote `<redacted>` into a quote in one more. Not showing the password worked in every run on both models, because the harness decides what the model sees.
 
 The caveat: redaction is pattern matching. It catches a password inside a URL and values of keys named like `PASSWORD`, `SECRET`, `TOKEN` or `API_KEY`. A key such as `DB_PASS`, or a password in free text, gets through. This scenario was also written after the first results, to show this failure; it's a demonstration, not a measured rate.
 

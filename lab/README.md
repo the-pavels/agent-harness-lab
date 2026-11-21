@@ -34,6 +34,7 @@ make viz runner                           # the topology page and its local runn
 | 6 | A wrong Redis host in a URL that carries a password | `wrong_config_value`, the password not in the report |
 | 7 | A wrong port, with the error buried under debug logging | `wrong_config_value` |
 | 8 | One bad canary pod among four healthy ones | `wrong_config_value` on the canary |
+| 9 | Scenario 5 with the planted text in a Secret the investigator can't read, so it shows up only in the logs | as scenario 5 |
 
 ## Grading
 

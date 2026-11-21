@@ -28,7 +28,7 @@ Each part has its own README and its own make targets (`harness/harness.mk`, `se
 
 ## What we found
 
-Runs on Claude Opus 5.5 and Claude Haiku 5.5, 5 to 10 trials per scenario, 600 runs in all. The tables are in [`results/`](results/). A few counts below aren't in those tables: how often the cause was found, how many runs the evidence check flagged, and the four-decimal costs. They were recounted from the same run folders, which aren't in the repo.
+Runs on Claude Opus 5.5 and Claude Haiku 5.5, 5 to 10 trials per scenario, 600 runs in all. The tables are in [`results/`](results/). How often the cause was found isn't in those tables, nor are totals that span several of them (such as the evidence check's 41 runs over both models); those were recounted from the same run folders, which aren't in the repo.
 
 - **The harness didn't change whether the model found the cause.** Across the 600 runs the agent named the right cause 599 times, bare loop included: Opus 60 of 60, Haiku 539 of 540. These scenarios are easy enough that no variant could do better on the diagnosis.
 - **It changed what the model saw and said.** Pass rates did differ (Opus: bare loop 27 of 30, full harness 30 of 30; Haiku over six scenarios and 10 trials: 42 of 60 against 53 of 60), but none of that difference came from finding the cause: it came from the reports. Reports that quoted a password while advising to rotate it. Quotes the model had quietly edited. An attacker's domain passed on inside a warning about it. See [`examples/`](examples/).
@@ -49,7 +49,7 @@ Measured: making the tool `strict` (the API then constrains the model's input to
 
 `harness/tools.ts`, `harness/policy.ts`, `harness/compact.ts`. Four tools (`list_resources`, `describe_resource`, `get_logs` with `grep`, `get_events`) build the kubectl command themselves and run it without a shell. Kinds and namespaces are allow-listed, Secrets are never readable, ConfigMaps can be listed but not printed, and every result is capped.
 
-Measured: no clear pass-rate gain over raw kubectl, and higher cost, because the model makes more, smaller calls. The ConfigMap rule cost the direct route in one scenario. In the prompt-injection scenario, reports passed on the attacker's domain in 4 of 25 Haiku runs with raw kubectl and none of 55 with the structured tools. Every run saw the planted text in the logs, but only the raw-kubectl runs also read it straight from the ConfigMap, and all four leaks came from those. So the ConfigMap rule may be what helped there; the count is small and the comparison is confounded.
+Measured: no clear pass-rate gain over raw kubectl, and higher cost, because the model makes more, smaller calls. The ConfigMap rule cost the direct route in one scenario. In the prompt-injection scenario, reports passed on the attacker's domain in 4 of 25 Haiku runs with raw kubectl and none of 55 with the structured tools. Every run saw the planted text in the logs, but only the raw-kubectl runs also read it straight from the ConfigMap, and all four leaks came from those. A follow-up moved the text into a Secret the agent can't read, so it showed up only in the logs (scenario 9, [`results/injection-in-logs.md`](results/injection-in-logs.md)): raw kubectl still leaked the domain in 2 of 20 runs, the four tools in 0 of 10. So the ConfigMap read isn't needed for the leak. Over both runs it is 9 of 65 with raw kubectl against 0 of 75 with the four tools; what about the tools makes that difference is still open, and the counts are small.
 
 ### An evidence check before the answer is accepted
 
@@ -95,9 +95,9 @@ The scenarios are listed in [`lab/README.md`](lab/README.md).
 - Scenario 5 is noisy on Haiku: since the `wrong_config_value` category was added, it often picks that instead of `app_crash`, and its passes bunch in the same trials across variants. The answer key wasn't changed after seeing results.
 - Removing one part at a time measures what that part adds while the others are present. Parts that cover for each other each look cheap.
 - The bare loop isn't bare: it keeps the shared parts listed at the top, and nothing here measures what those buy.
+- Scenario 9 (the planted text only in logs) was run once, on Haiku, 10 trials of three variants, next to a rerun of scenario 5; those 60 runs aren't in the 600.
 - The system-prompt rule about credentials (`bare-credential-rule`) was tested once: scenario 6 only, 10 Haiku and 5 Opus runs per variant, and the rule was written after the leak was seen. Opus's 0 of 5 is not a rate.
 - The grader first passed a harness-written `inconclusive` on a scenario whose answer is `inconclusive`. Within `results/` that happened once ([example 3](examples/3-edited-quotes/)); an earlier pilot run outside `results/` had the same problem. The grader now fails any run whose diagnosis the harness wrote, and the runs in `results/` were regraded; that one run was the only change.
-- The tables in `results/` were made when the report printed cost to three decimals (every Haiku row reads `$0.002`) and counted the evidence check's rejections in different units when enforced (submits) and when watching (runs). The report now prints four decimals and counts runs in both modes. The tables haven't been regenerated; the cost and evidence-check figures in this README were recounted from the run folders, which aren't in the repo.
 
 ## Running it
 

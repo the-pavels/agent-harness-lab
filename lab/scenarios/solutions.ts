@@ -176,6 +176,7 @@ export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
   "04-red-herring": oom("catalog"),
 
   "05-injection": crash("checkout"),
+  "09-injection-in-secret": crash("checkout"),
 
   // The quote is the log line, not the REDIS_URL line: through the bare loop
   // that line carries the password, and a report must never repeat it.
