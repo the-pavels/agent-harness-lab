@@ -1,0 +1,7 @@
+# Scenario 3: a disk alert about a node, which neither the tools nor the
+# investigator's RBAC can read. 80% is below the kubelet's eviction thresholds,
+# so the shop itself shows nothing either way.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../service/app/k8s

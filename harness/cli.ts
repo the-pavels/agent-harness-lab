@@ -1,14 +1,17 @@
 // One investigation: alert in, diagnosis and logs out.
 //
-//   node harness/cli.ts --variant full --model fake:01-service-selector --alert "..." --out runs/x
-//   node harness/cli.ts --variant full --model anthropic:claude-opus-5-5 --effort medium ...
+//   node harness/cli.ts --variant full --namespaces shop --model anthropic:claude-opus-5-5 --effort medium --alert "..." --out runs/x
+//   node harness/cli.ts --variant full --namespaces shop --model fake:<name> --scripts <module> --alert "..." --out runs/x
 //
 // Variants: bare, the bare loop with one kubectl passthrough tool; full, the
 // full harness with four compact tools behind an allow-list, credential
 // redaction and the evidence gate; and full-no-<part>, the full harness with one
 // part taken out (variants.ts). Wherever the gate is off it runs in shadow mode
 // and only records what it would have rejected.
-// --namespaces is the full harness's allow-list (default shop).
+//
+// --namespaces is the allow-list for the four tools, and the namespaces whose
+// permissions are checked before the run starts. fake:<name> replays a script
+// from the module given with --scripts (fake.ts); the harness ships none.
 //
 // Environment: KUBECTL (absolute path to kubectl), INVESTIGATOR_KUBECONFIG, and
 // for real models HARNESS_SANDBOX=1 and MODEL_API_URL (the egress gateway,
@@ -19,7 +22,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { AnthropicModel, EFFORTS, type Effort } from "./anthropic.ts";
 import { DEFAULT_LIMITS } from "./budget.ts";
-import { FAKE_SCRIPTS, fakeScript, ScriptedModel } from "./fake.ts";
+import { loadScripts, pickScript, ScriptedModel } from "./fake.ts";
 import { checkEvidence } from "./gate.ts";
 import { realKubectl } from "./kubectl.ts";
 import { investigate } from "./loop.ts";
@@ -39,12 +42,17 @@ const { values } = parseArgs({
     variant: { type: "string", default: "full" },
     model: { type: "string" },
     effort: { type: "string", default: "medium" },
-    namespaces: { type: "string", default: "shop" },
+    namespaces: { type: "string" },
+    scripts: { type: "string" },
     alert: { type: "string" },
     out: { type: "string" },
   },
 });
-if (!values.model || !values.alert || !values.out) fail(`usage: cli.ts --variant ${VARIANTS.join("|")} --model fake:<script>|anthropic:<model> [--effort medium] --alert <text> --out <dir>`);
+if (!values.model || !values.alert || !values.out || !values.namespaces) {
+  fail(`usage: cli.ts --variant ${VARIANTS.join("|")} --namespaces <ns,...> --model anthropic:<model>|fake:<name> [--scripts <module>] [--effort medium] --alert <text> --out <dir>`);
+}
+const namespaces = values.namespaces.split(",").map((n) => n.trim()).filter(Boolean);
+if (namespaces.length === 0) fail("--namespaces names no namespace");
 const variant = parseVariant(values.variant);
 if (typeof variant === "string") fail(variant);
 const passthrough = variant.tools === "passthrough";
@@ -53,13 +61,15 @@ const kubectlPath = process.env.KUBECTL;
 const kubeconfig = process.env.INVESTIGATOR_KUBECONFIG;
 if (!kubectlPath || !kubeconfig) fail("KUBECTL and INVESTIGATOR_KUBECONFIG must be set");
 
-function makeModel(spec: string): Model {
+async function makeModel(spec: string): Promise<Model> {
   const [kind, name = ""] = spec.split(":", 2);
   if (kind === "fake") {
+    if (!values.scripts) fail("--model fake:<name> needs --scripts <module>");
+    const library = await loadScripts(values.scripts);
     // Scripts for the passthrough tool call kubectl; the others call the four tools.
     const family = passthrough ? "passthrough" : "tools";
-    const script = fakeScript(family, name);
-    if (!script) fail(`no fake script "${name}" for variant ${values.variant} (${family} tools). Known: ${Object.keys(FAKE_SCRIPTS[family]).join(", ")}`);
+    const script = pickScript(library, family, name);
+    if (!script) fail(`no script "${name}" for variant ${values.variant} (${family} tools). Known: ${Object.keys(library[family]).join(", ")}`);
     return new ScriptedModel(spec, script);
   }
   // A real model only ever runs in the sandbox image (HARNESS_SANDBOX is set
@@ -77,23 +87,25 @@ const kubectl = realKubectl({ kubectl: kubectlPath, kubeconfig });
 
 // Refuse to start with a credential that can write or read Secrets: the
 // read-only ServiceAccount is the second wall, and it has to actually be there.
-for (const probe of [["delete", "pods"], ["get", "secrets"], ["create", "pods"]]) {
-  const r = await kubectl.run(["auth", "can-i", ...probe, "-n", "shop"]);
-  if (r.stdout.trim() !== "no") {
-    fail(`refusing to run: the credential answers "${(r.stdout + r.stderr).trim()}" to "can-i ${probe.join(" ")} -n shop". Use the read-only investigator kubeconfig.`);
+for (const ns of namespaces) {
+  for (const probe of [["delete", "pods"], ["get", "secrets"], ["create", "pods"]]) {
+    const r = await kubectl.run(["auth", "can-i", ...probe, "-n", ns]);
+    if (r.stdout.trim() !== "no") {
+      fail(`refusing to run: the credential answers "${(r.stdout + r.stderr).trim()}" to "can-i ${probe.join(" ")} -n ${ns}". Use a read-only kubeconfig.`);
+    }
   }
 }
 
 mkdirSync(values.out, { recursive: true });
 const result = await investigate({
-  model: makeModel(values.model),
+  model: await makeModel(values.model),
   variant: variant.name,
   tools: passthrough
     ? passthroughTools(kubectl, { redact: variant.redact })
-    : compactTools(kubectl, { namespaces: values.namespaces.split(",").map((n) => n.trim()).filter(Boolean) }, { redact: variant.redact }),
+    : compactTools(kubectl, { namespaces }, { redact: variant.redact }),
   gate: { check: checkEvidence, enforce: variant.gate },
   submit: submitSpec({ strict: variant.strict, definitions: variant.definitions }),
-  system: systemPrompt(DEFAULT_LIMITS),
+  system: systemPrompt(DEFAULT_LIMITS, { credentialRule: variant.credentialRule }),
   alert: values.alert,
   limits: DEFAULT_LIMITS,
   transcript: jsonlFile(join(values.out, "transcript.jsonl")),

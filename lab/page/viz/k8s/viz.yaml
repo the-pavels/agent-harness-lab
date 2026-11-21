@@ -1,0 +1,96 @@
+# Topology page for namespace shop. Lives in its own namespace so the
+# investigator never sees it; read access comes from the viz RoleBinding in
+# lab/cluster/access.yaml (reapplied with shop on every reset).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: viz
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: viz
+  namespace: viz
+---
+# The only thing viz reads in its own namespace: the scenario label that
+# `make break` writes (kept out of shop so the investigator can't see it).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: viz-scenario
+  namespace: viz
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["scenario"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: viz-scenario
+  namespace: viz
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: viz-scenario
+subjects:
+  - kind: ServiceAccount
+    name: viz
+    namespace: viz
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: viz
+  namespace: viz
+  labels:
+    app: viz
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: viz
+  template:
+    metadata:
+      labels:
+        app: viz
+    spec:
+      serviceAccountName: viz
+      containers:
+        - name: viz
+          image: harness.test/viz:1.0
+          env:
+            - name: WATCH_NAMESPACE
+              value: shop
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+---
+# NodePort 30090 is mapped by k3d to 127.0.0.1:8090 on the host.
+apiVersion: v1
+kind: Service
+metadata:
+  name: viz
+  namespace: viz
+spec:
+  type: NodePort
+  selector:
+    app: viz
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30090

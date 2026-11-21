@@ -1,0 +1,7 @@
+# The shop's namespace. Created on its own (not through k8s/), so it can be
+# recreated empty before a scenario is applied, and so whoever sets up access
+# to it (the lab's RoleBindings) can do so before anything runs in it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop

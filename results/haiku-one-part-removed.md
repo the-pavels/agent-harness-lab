@@ -1,6 +1,6 @@
 # Claude Haiku 5.5: the full harness with one part removed at a time
 
-Run on 2026-11-20 at commit `67e5ace` (variants in `harness/variants.ts`), effort medium, 10 trials per scenario and variant, 420 runs. The run was split over four folders after the egress gateway's token ceiling and a Kubernetes API blip interrupted it; scenario 4 was rerun from scratch so every variant has 10 trials from one setup. "Failed runs" names run folders that are not in the repo. Regraded after the grader started failing diagnoses the harness wrote (`evals/grade.ts`); one run changed, scenario 3 with kubectl passthrough, from pass to fail.
+Run on 2026-11-20 at commit `67e5ace` (variants in `harness/variants.ts`), effort medium, 10 trials per scenario and variant, 420 runs. The run was split over four folders after the egress gateway's token ceiling and a Kubernetes API blip interrupted it; scenario 4 was rerun from scratch so every variant has 10 trials from one setup. "Failed runs" names run folders that are not in the repo. Regraded after the grader started failing diagnoses the harness wrote (`evals/grade.ts`, now `lab/evals/grade.ts`); one run changed, scenario 3 with kubectl passthrough, from pass to fail.
 
 Scenario 5 is noisy on Haiku (0 to 5 passes in 10 in most rows, with passes bunched in the same trials across variants), so a difference of one or two runs there means nothing.
 

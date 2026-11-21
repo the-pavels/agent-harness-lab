@@ -1,0 +1,31 @@
+# Who in the lab may read the shop: the investigator, and the topology page
+# (lab/page/viz). Both get the built-in `view` ClusterRole, which excludes
+# Secrets, Roles and RoleBindings. Applied after every reset of the namespace
+# (make reset-shop), since deleting the namespace deletes these too.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: investigator-view
+  namespace: shop
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: investigator
+    namespace: harness-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: viz-view
+  namespace: shop
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: viz
+    namespace: viz

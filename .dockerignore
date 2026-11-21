@@ -1,5 +1,10 @@
-# Only the harness image builds from the repo root; keep everything else out of it.
+# Only the harness image builds from the repo root; keep everything else out of
+# it: no tests, no sandbox, and nothing from the service or the lab.
 *
 !package.json
 !package-lock.json
 !harness/
+harness/tests/
+harness/sandbox/
+harness/*.mk
+harness/*.md

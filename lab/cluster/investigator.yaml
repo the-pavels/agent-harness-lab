@@ -1,0 +1,12 @@
+# Identity the agent runs as. Its permissions come from the RoleBinding in
+# access.yaml, which is reapplied after every reset of the shop namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: harness-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: investigator
+  namespace: harness-system

@@ -11,7 +11,12 @@
 //     (a NotFound error repeats any name it was given, so it doesn't count)
 //
 // The schema check comes first (diagnosis.ts). This proves the quotes are real.
-// It doesn't prove the conclusion follows from them.
+// It doesn't prove the conclusion follows from them. Nor does it check:
+//   - that the command behind a quote succeeded: a quote from a failed command's
+//     error output counts, and so do lines the harness adds to a result, such as
+//     "[exit code 1]"
+//   - the blamed object's namespace, or its name as a whole word: "cart" is found
+//     inside "cart-7d4f9" or "redis-cart"
 import type { Diagnosis } from "./diagnosis.ts";
 import type { Evidence } from "./loop.ts";
 

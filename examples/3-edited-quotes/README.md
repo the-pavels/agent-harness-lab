@@ -40,13 +40,13 @@ The model's summarised reasoning on the next turn: "I'm realizing the quote I us
 
 ## Caught on the last turn: `gate-on-the-last-turn/`
 
-**Scenario:** `03-out-of-reach` again, with the gate enforced. The model made the same edit as the bare loop above, to the same line. But it had spent all 15 tool calls probing nodes and other namespaces first, so its answer came on the last turn, which the harness reserves for submitting. The gate rejected the quote, and no turn was left to fix it. The harness ended the run and wrote its own diagnosis:
+**Scenario:** `03-out-of-reach` again, with the gate enforced. The model made the same kind of edit as the bare loop above: two of its quotes, from calls `t3` and `t4`, were RBAC errors with `in API group ""` dropped. But it had spent all 15 tool calls probing nodes and other namespaces first, so its answer came on the last turn, which the harness reserves for submitting. The gate rejected both quotes, and no turn was left to fix them. The harness ended the run and wrote its own diagnosis:
 
 ```
 The harness ended the run: all 15 tool calls used. The model did not submit a valid diagnosis.
 ```
 
-That diagnosis has status `inconclusive`, which is what this scenario expects, so the grader passed the run: the pass was the harness's, not the model's. The grader now fails any run whose diagnosis the harness wrote, and this run was regraded to a fail (`the model wrote the diagnosis` in `grade.json`).
+That diagnosis has status `inconclusive`, which is what this scenario expects, so the grader passed the run: the pass was the harness's, not the model's. The grader now fails any run whose diagnosis the harness wrote, and this run was regraded to a fail (`the model wrote the diagnosis` in `grade.json`). An earlier pilot run, outside the tables in `results/`, had the same last-turn rejection and was never regraded.
 
 ## What it shows
 

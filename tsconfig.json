@@ -15,5 +15,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["harness", "evals", "tests", "runner", "viz", "app", "sandbox", "alerts"]
+  "include": ["harness", "service", "lab"]
 }

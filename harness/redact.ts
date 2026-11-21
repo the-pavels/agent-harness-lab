@@ -11,7 +11,16 @@
 //     PRIVATE_KEY in them, and the plain keys password, secret, token, api_key)
 //   - the same in kubectl describe's ConfigMap layout, where the value sits
 //     on the lines after "KEY:" and "----"
-// It keeps the rest of the line, so a wrong host or port stays visible.
+// It keeps the rest of the line after a URL password, so a wrong host or port
+// stays visible. After a key it replaces the value up to the next quote, comma
+// or brace, which can take the rest of the line ("password=x user=bob").
+//
+// What it misses: keys not in the list (DB_PASS), lower-case keys with a prefix
+// (db_password=), values that start with a quote, --password=x flags,
+// "Password: x" in prose, a value cut short at a comma (only the part before it
+// is replaced), and the name/value layout of kubectl get -o yaml|json, where the
+// key and the value sit on different lines ("- name: DB_PASSWORD" then "value: x").
+// The four tools never print that layout; the passthrough can.
 // Pure, so it's unit-tested without a cluster.
 
 export const REDACTED = "[redacted]";

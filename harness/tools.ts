@@ -1,4 +1,4 @@
-// Tool sets, one per harness variant: the bare loop's kubectl passthrough and
+// The two tool sets the variants choose between: the bare loop's kubectl passthrough and
 // the full harness's four tools. The loop treats them the same.
 import { z } from "zod";
 import { redact } from "./redact.ts";
@@ -132,7 +132,7 @@ function unknownTool(name: string, known: string[]): ToolOutcome {
 
 /**
  * Characters per result, notice included. Measured over the hand solutions of
- * an earlier suite of 12 scenarios (the five here among them): the largest
+ * an earlier suite of 12 scenarios (five of the current eight among them): the largest
  * describe was 3,183 characters, lists and logs stayed under 1,600, and only
  * namespace-wide events went over (7,199, cut with warnings first). In a pod's describe the facts that matter (image, last
  * termination reason, probes) sat between characters 560 and 1,330 and the

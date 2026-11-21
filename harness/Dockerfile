@@ -1,6 +1,7 @@
 # The harness in its sandbox: the investigator kubeconfig is mounted at
 # /kube/config, and the container's network reaches only the egress proxy.
-# Build from the repo root: docker build -f harness/Dockerfile .
+# Build from the repo root (make sandbox-images): docker build -f harness/Dockerfile .
+# .dockerignore lets in the package files and harness/*.ts only.
 FROM node:26.13.1-alpine3.24 AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./

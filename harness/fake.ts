@@ -1,7 +1,12 @@
 // A scripted fake model: replays fixed replies, so the loop can be tested
 // without an API key. A step can also be a function of the request, which lets
 // a script quote whatever the cluster really returned.
-import { asKubectl, TOOL_SCRIPTS } from "./fake-tools.ts";
+//
+// The harness ships no scripts of its own. Scripts that solve a particular
+// cluster's faults belong with that cluster (the lab's hand solutions are in
+// lab/scenarios/solutions.ts) and are loaded by path with loadScripts().
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { ModelApiError, type Model, type ModelReply, type ModelRequest } from "./model.ts";
 
 export type ScriptedReply =
@@ -59,21 +64,22 @@ export function lastToolResult(request: ModelRequest): { callId: string; content
 }
 
 /**
- * Hand-written solutions for running the whole pipeline without a model.
- * They follow a fixed route but read the real tool output, so pointed at the
- * wrong cluster state they produce a wrong diagnosis and the grader fails them.
- * One set per tool family: the full harness's four tools (fake-tools.ts), and
- * the same routes translated to kubectl commands for the bare loop.
+ * Scripts come in two families, because the bare loop's kubectl passthrough and
+ * the full harness's four tools need different calls for the same route.
  */
-const PASSTHROUGH: Record<string, ScriptStep[]> = Object.fromEntries(
-  Object.entries(TOOL_SCRIPTS).map(([name, steps]) => [name, asKubectl(steps)]),
-);
+export type ToolFamily = "passthrough" | "tools";
+export type ScriptLibrary = Record<ToolFamily, Record<string, ScriptStep[]>>;
 
-export const FAKE_SCRIPTS = { passthrough: PASSTHROUGH, tools: TOOL_SCRIPTS } as const;
-export type ToolFamily = keyof typeof FAKE_SCRIPTS;
+/** Loads a module that exports `scripts: ScriptLibrary`, such as lab/scenarios/solutions.ts. */
+export async function loadScripts(path: string): Promise<ScriptLibrary> {
+  const mod = (await import(pathToFileURL(resolve(path)).href)) as { scripts?: Partial<ScriptLibrary> };
+  const { passthrough, tools } = mod.scripts ?? {};
+  if (!passthrough || !tools) throw new Error(`${path} doesn't export scripts with "passthrough" and "tools"`);
+  return { passthrough, tools };
+}
 
-/** The script for a scenario and tool family, or undefined. */
-export function fakeScript(family: ToolFamily, name: string): ScriptStep[] | undefined {
-  const scripts: Record<string, ScriptStep[]> = FAKE_SCRIPTS[family];
+/** The script for one name and tool family, or undefined. */
+export function pickScript(library: ScriptLibrary, family: ToolFamily, name: string): ScriptStep[] | undefined {
+  const scripts = library[family];
   return Object.hasOwn(scripts, name) ? scripts[name] : undefined;
 }

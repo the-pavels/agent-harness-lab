@@ -38,7 +38,7 @@ export type RunOptions = {
   limits: Limits;
   transcript: EventLog;
   audit: EventLog;
-  // Enforced in the full harness. In the bare loop it runs in shadow mode: it
+  // Enforced where the variant says so (variants.ts). Elsewhere it runs in shadow mode: it
   // only records what it would have rejected, so the two can be compared.
   gate?: { check: Verifier; enforce: boolean };
   retry?: { attempts: number; baseDelayMs: number };
@@ -198,7 +198,8 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
       }
 
       if (finalTurn || !budget.canCallTool()) {
-        const content = `Not run: all ${o.limits.maxToolCalls} tool calls are used. Call submit_diagnosis.`;
+        const why = budget.canCallTool() && over ? `the budget is used up (${over})` : `all ${o.limits.maxToolCalls} tool calls are used`;
+        const content = `Not run: ${why}. Call submit_diagnosis.`;
         o.transcript.write({ type: "tool_call", call_id: id, name: call.name, input: call.input, decision: "budget", content: respond(content, true) });
         continue;
       }
