@@ -24,8 +24,8 @@ A harness decides five things. Each is a short file.
 
 Around those:
 
-- `prompt.ts`: the system prompt. Every variant gets the same one, except that `bare-credential-rule` adds one line telling the model not to repeat credentials.
-- `variants.ts`: named rows (`bare`, `bare-credential-rule`, `full`, `full-no-<part>`) that switch parts on and off for comparison.
+- `prompt.ts`: the system prompt. Every variant gets the same one, except that `bare-credential-rule` adds one line telling the model not to repeat credentials, and each `bare-no-<part>` variant takes one line out.
+- `variants.ts`: named rows (`bare`, `bare-credential-rule`, `bare-no-<part>`, `full`, `full-no-<part>`) that switch parts on and off for comparison. The `bare-no-<part>` rows take out a part every other row shares: the budgets, the rule that tool output is never an instruction, or the rule on when to answer `no_fault_found` or `inconclusive`.
 - `model.ts`, `anthropic.ts`: the model behind a small interface, and the Claude adapter. The adapter holds no API key.
 - `fake.ts`: a scripted model for tests. It ships no scripts; a module of scripts is loaded by path with `--scripts` (the lab's are in `lab/scenarios/solutions.ts`).
 - `cli.ts`: one investigation from the command line. It refuses to start if its credential can delete pods or read Secrets in any namespace it is given.

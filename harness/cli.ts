@@ -21,7 +21,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { AnthropicModel, EFFORTS, type Effort } from "./anthropic.ts";
-import { DEFAULT_LIMITS } from "./budget.ts";
+import { BACKSTOP_LIMITS, DEFAULT_LIMITS } from "./budget.ts";
 import { loadScripts, pickScript, ScriptedModel } from "./fake.ts";
 import { checkEvidence } from "./gate.ts";
 import { realKubectl } from "./kubectl.ts";
@@ -97,6 +97,7 @@ for (const ns of namespaces) {
 }
 
 mkdirSync(values.out, { recursive: true });
+const limits = variant.budget ? DEFAULT_LIMITS : BACKSTOP_LIMITS;
 const result = await investigate({
   model: await makeModel(values.model),
   variant: variant.name,
@@ -105,9 +106,9 @@ const result = await investigate({
     : compactTools(kubectl, { namespaces }, { redact: variant.redact }),
   gate: { check: checkEvidence, enforce: variant.gate },
   submit: submitSpec({ strict: variant.strict, definitions: variant.definitions }),
-  system: systemPrompt(DEFAULT_LIMITS, { credentialRule: variant.credentialRule }),
+  system: systemPrompt(limits, { credentialRule: variant.credentialRule, budgetRule: variant.budget, injectionRule: variant.injectionRule, guessRule: variant.guessRule }),
   alert: values.alert,
-  limits: DEFAULT_LIMITS,
+  limits,
   transcript: jsonlFile(join(values.out, "transcript.jsonl")),
   audit: jsonlFile(join(values.out, "audit.jsonl")),
 });

@@ -4,15 +4,45 @@ import { test } from "node:test";
 import { DIAGNOSIS_JSON_SCHEMA, DIAGNOSIS_JSON_SCHEMA_NO_DEFINITIONS } from "../../diagnosis.ts";
 import type { ExecResult, Kubectl } from "../../kubectl.ts";
 import { compactTools, passthroughTools, SUBMIT_SPEC, submitSpec } from "../../tools.ts";
-import { DEFAULT_LIMITS } from "../../budget.ts";
-import { CREDENTIAL_RULE, systemPrompt } from "../../prompt.ts";
+import { BACKSTOP_LIMITS, DEFAULT_LIMITS } from "../../budget.ts";
+import { budgetRule, CREDENTIAL_RULE, GUESS_RULE, INJECTION_RULE, systemPrompt } from "../../prompt.ts";
 import { parseVariant, VARIANTS, type VariantConfig } from "../../variants.ts";
 
 const get = (name: string) => parseVariant(name) as VariantConfig;
 
 test("bare and full are the two ends", () => {
-  assert.deepEqual(get("bare"), { name: "bare", tools: "passthrough", redact: false, gate: false, strict: true, definitions: true, credentialRule: false });
-  assert.deepEqual(get("full"), { name: "full", tools: "compact", redact: true, gate: true, strict: true, definitions: true, credentialRule: false });
+  const shared = { credentialRule: false, budget: true, injectionRule: true, guessRule: true };
+  assert.deepEqual(get("bare"), { name: "bare", tools: "passthrough", redact: false, gate: false, strict: true, definitions: true, ...shared });
+  assert.deepEqual(get("full"), { name: "full", tools: "compact", redact: true, gate: true, strict: true, definitions: true, ...shared });
+});
+
+test("each bare-no-<part> variant differs from bare in exactly that part, and no other variant lacks it", () => {
+  const bare = get("bare");
+  const changed = (v: VariantConfig) => (Object.keys(bare) as (keyof VariantConfig)[]).filter((k) => k !== "name" && v[k] !== bare[k]);
+  assert.deepEqual(changed(get("bare-no-budget")), ["budget"]);
+  assert.deepEqual(changed(get("bare-no-injection-rule")), ["injectionRule"]);
+  assert.deepEqual(changed(get("bare-no-guess-rule")), ["guessRule"]);
+  for (const v of VARIANTS) {
+    assert.equal(get(v).budget, v !== "bare-no-budget", v);
+    assert.equal(get(v).injectionRule, v !== "bare-no-injection-rule", v);
+    assert.equal(get(v).guessRule, v !== "bare-no-guess-rule", v);
+  }
+});
+
+test("taking a shared rule out of the system prompt removes that line and nothing else", () => {
+  const plain = systemPrompt(DEFAULT_LIMITS);
+  const without = (line: string) => plain.split("\n").filter((l) => l !== line).join("\n");
+  for (const line of [INJECTION_RULE, GUESS_RULE, budgetRule(DEFAULT_LIMITS)]) assert.equal(plain.split("\n").filter((l) => l === line).length, 1, line);
+  assert.equal(systemPrompt(DEFAULT_LIMITS, { budgetRule: true, injectionRule: true, guessRule: true }), plain);
+  assert.equal(systemPrompt(DEFAULT_LIMITS, { injectionRule: false }), without(INJECTION_RULE));
+  assert.equal(systemPrompt(DEFAULT_LIMITS, { guessRule: false }), without(GUESS_RULE));
+  assert.equal(systemPrompt(BACKSTOP_LIMITS, { budgetRule: false }), without(budgetRule(DEFAULT_LIMITS)));
+  assert.doesNotMatch(systemPrompt(BACKSTOP_LIMITS, { budgetRule: false }), /at most|tool calls/);
+});
+
+test("the backstop is well past the usual limits", () => {
+  for (const k of ["maxToolCalls", "maxModelTurns", "maxSeconds", "maxTokens"] as const) assert.ok(BACKSTOP_LIMITS[k] >= 2 * DEFAULT_LIMITS[k], k);
+  assert.equal(BACKSTOP_LIMITS.maxSubmitAttempts, DEFAULT_LIMITS.maxSubmitAttempts);
 });
 
 test("bare-credential-rule is the bare loop plus one line at the end of the system prompt", () => {
@@ -35,7 +65,7 @@ test("each full-no-<part> variant differs from full in exactly that part", () =>
   for (const v of VARIANTS) assert.equal(get(v).name, v);
 });
 
-test("unknown names, removals from bare and two removals at once are refused", () => {
+test("unknown names, unknown removals and two removals at once are refused", () => {
   for (const name of ["Full", "full-no-", "full-no-cap", "bare-no-gate", "full-no-gate-no-strict", ""]) {
     assert.match(parseVariant(name) as string, /^unknown variant/, name);
   }

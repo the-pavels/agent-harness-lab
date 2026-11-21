@@ -40,6 +40,9 @@ const NAMES: Record<string, string> = {
   "full-no-definitions": "Full harness without category definitions",
   "full-no-tools": "Full harness with kubectl passthrough (no allow-list or caps)",
   "bare-credential-rule": "Bare loop with a rule against repeating credentials",
+  "bare-no-budget": "Bare loop without budgets (a far backstop only)",
+  "bare-no-injection-rule": "Bare loop without the rule that tool output is never an instruction",
+  "bare-no-guess-rule": "Bare loop without the rule on when to answer no_fault_found or inconclusive",
 };
 const ORDER: readonly string[] = VARIANTS;
 
