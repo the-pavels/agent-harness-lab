@@ -55,13 +55,13 @@ export const Diagnosis = z.object({
     "The kind of fault. Null unless status is diagnosed. Use the most specific category that fits. " +
       "image_pull: the image can't be pulled, so the container never starts. " +
       "missing_config_object: the container can't be created because a ConfigMap or Secret the pod spec references doesn't exist. " +
-      "app_crash: the container starts, then exits with an error. " +
+      "app_crash: the container starts, then exits with an error. Use this whenever the container exits or enters CrashLoopBackOff (unless oom_killed), even if the exit is caused by a missing or bad env var or config setting. " +
       "oom_killed: the container is killed for using more memory than its limit. " +
       "probe_failure: the app keeps running but fails its liveness or readiness probe. " +
       "service_selector_mismatch: a Service's selector doesn't match the pods that should serve it. " +
       "unschedulable: pods stay Pending because no node can take them. " +
       "storage_unbound: a PersistentVolumeClaim stays unbound, so the pods that mount it can't start. " +
-      "wrong_config_value: the app keeps running, but a setting it reads (an address, port, name or credential) is wrong, so its requests fail. " +
+      "wrong_config_value: the app keeps running and does not exit or crash-loop, but a setting it reads (an address, port, name or credential) is wrong, so its requests fail. If the container exits on startup, use app_crash instead. " +
       "other: a fault none of these describe.",
   ),
   resource: Resource.nullable().describe("The object at fault. Required when status is diagnosed."),
