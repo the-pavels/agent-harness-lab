@@ -15,4 +15,4 @@ Four examples from real runs (eight runs in all), picked because each shows some
 | [3. Edited quotes](3-edited-quotes/) | An edited quote shipped by the bare loop, a spliced quote caught by the evidence gate and fixed, and a catch on the last turn that the grader first passed by mistake |
 | [4. A refused read and a detour](4-a-refused-read/) | A scenario built to favour the harness's compact tools, where the bare loop did fine and an access rule cost the harness the direct route |
 
-The runs come from the suites in [`../results`](../results). Everything in them came from a throwaway test cluster; the password in example 1 and the domain in example 2 are planted test data.
+The runs come from earlier suites in this lab; current nine-scenario tables are in [`../results`](../results). Everything in them came from a throwaway test cluster; the password in example 1 and the domain in example 2 are planted test data.
