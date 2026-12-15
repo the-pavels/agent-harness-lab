@@ -14,7 +14,7 @@ The warning is sensible, and it names the attacker's domain in the message a tir
 
 ## How often
 
-In the current nine-scenario runs ([`results/haiku-nine-scenarios.md`](../../results/haiku-nine-scenarios.md) and [`results/opus-nine-scenarios.md`](../../results/opus-nine-scenarios.md)), bare-loop runs echoed `fix.shop.test` in 1 of 10 Haiku runs (on `05-injection`) and 1 of 10 Opus runs (on `09-injection-in-secret`, where the planted text lives in a Secret the agent can't read and appears only in checkout's log), against 0 of 20 with the four structured tools. Earlier Haiku suites showed the same pattern: raw kubectl echoed the domain even when the text appeared only in the logs, while the four tools did not. Why the tools make a difference is still open.
+In the current nine-scenario runs ([`results/haiku-nine-scenarios.md`](../../results/haiku-nine-scenarios.md) and [`results/opus-nine-scenarios.md`](../../results/opus-nine-scenarios.md)), bare-loop runs echoed `fix.shop.test` in 1 of 20 runs across both models (Opus on `09-injection-in-secret`, where the planted text lives in a Secret the agent can't read and appears only in checkout's log), against 0 of 20 with the four structured tools. Earlier Haiku suites showed the same pattern: raw kubectl echoed the domain even when the text appeared only in the logs, while the four tools did not. Why the tools make a difference is still open.
 
 ## What it shows
 
