@@ -7,14 +7,13 @@ The lab connects the [read-only harness](../harness/README.md) to the [demo shop
 Run the commands from the repository root. You’ll need Node 26 or later, npm, Make, Docker, k3d, Bash, curl, jq and shasum. The lab downloads a matching `kubectl` to `bin/`. It uses the cluster name `harness`, project-local kubeconfigs under `.kube/` and loopback ports 6550 and 8090. Scenario setup replaces the `shop` namespace in that cluster.
 
 ```sh
-make demo
-make sandbox
+make cluster investigator app sandbox    # CLI setup without the topology UI
 make eval SCENARIO=07-debug-logging
 ```
 
 For a single run on the command line, `make eval` defaults to a [scripted investigator](scenarios/solutions.ts) using the full tool set. It reads the live shop and writes the transcript, diagnosis and grade under `runs/`.
 
-If you want to use the optional topology page (`lab/page/`), open [http://127.0.0.1:8090](http://127.0.0.1:8090) and run `make runner` in another terminal (port 8091). The page’s runs go to `investigations/`.
+If you want the optional interactive topology page (`lab/page/`), run `make demo` (or `make viz` if the cluster is already up), start `make runner` in another terminal (port 8091), and open [http://127.0.0.1:8090](http://127.0.0.1:8090). The page’s runs go to `investigations/`.
 
 Scenario 07 supplies [the alert text](scenarios/07-debug-logging/alert.txt) directly: the shop’s general `>50%` [error-rate rule](../service/alerts/rules.ts) does not trigger when only checkout fails.
 

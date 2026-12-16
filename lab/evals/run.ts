@@ -92,7 +92,7 @@ if (!values["no-setup"]) {
 // A fresh short-lived token for every eval run, so an expired token never shows up as agent failures.
 if ((await make(["investigator-kubeconfig"], "token.log")) !== 0) fail("could not create the investigator kubeconfig");
 
-{
+if (spawnSync(KUBECTL, ["get", "namespace", "viz"], { env: { KUBECONFIG: ADMIN_KUBECONFIG, PATH: "/usr/bin:/bin" } }).status === 0) {
   const r = spawnSync(KUBECTL, ["-n", "viz", "get", "configmap", "scenario", "-o", "jsonpath={.data.id}"], {
     env: { KUBECONFIG: ADMIN_KUBECONFIG, PATH: "/usr/bin:/bin" },
     encoding: "utf8",
