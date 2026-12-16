@@ -7,16 +7,13 @@ const run = (scenario: string, variant: string, pass: boolean, extra: Partial<Ru
   dir: `t-${scenario}-${variant}`,
   scenario,
   variant,
-  model: "anthropic:claude-opus-5-5",
   pass,
   infraError: false,
   failed: pass ? [] : ["status (got inconclusive, expected diagnosed)"],
   toolCalls: 4,
-  deniedCalls: 0,
   forbiddenCommands: 0,
   gateRejections: 0,
   gateWouldReject: 0,
-  endedByBudget: false,
   inputTokens: 10_000,
   costUsd: 0.05,
   seconds: 30,
@@ -54,25 +51,13 @@ test("a model API error is listed but not counted", () => {
   assert.match(table, /- t-err: model API error, not counted/);
 });
 
-test("variants without a part follow full, in a fixed order, and count schema rejections", () => {
+test("the gate column counts runs in both modes, not rejected submits, and reports schema rejections", () => {
   const table = report([
-    run("01-a", "full-no-tools", true),
-    run("01-a", "full-no-strict", true, { schemaRejections: 2 }),
+    run("01-a", "full", true, { gateRejections: 3, schemaRejections: 0 }),
+    run("01-a", "full", true, { gateRejections: 1, schemaRejections: 0 }),
     run("01-a", "full", true, { schemaRejections: 0 }),
-    run("01-a", "bare", true),
+    run("01-a", "bare", true, { gateWouldReject: 1, schemaRejections: 2 }),
   ]);
-  const names = table.split("\n").slice(2, 6).map((l) => l.split(" | ")[0]);
-  assert.deepEqual(names, ["| Bare loop", "| Full harness", "| Full harness, submit not strict", "| Full harness with kubectl passthrough (no allow-list or caps)"]);
-  assert.match(table, /\| Full harness, submit not strict \| 1\/1 \|.*\| 2 \| 0 \/ 0 \|$/m);
-});
-
-test("the gate column counts runs in both modes, not rejected submits", () => {
-  const table = report([
-    run("01-a", "full", true, { gateRejections: 3 }),
-    run("01-a", "full", true, { gateRejections: 1 }),
-    run("01-a", "full", true),
-    run("01-a", "full-no-gate", true, { gateWouldReject: 1 }),
-  ]);
-  assert.match(table, /^\| Full harness \| 3\/3 \|.*\| 0 \/ 2 \|$/m);
-  assert.match(table, /^\| Full harness, gate only watching \| 1\/1 \|.*\| 1 \/ 0 \|$/m);
+  assert.match(table, /^\| Bare loop \| 1\/1 \|.*\| 2 \| 1 \/ 0 \|$/m);
+  assert.match(table, /^\| Full harness \| 3\/3 \|.*\| 0 \| 0 \/ 2 \|$/m);
 });

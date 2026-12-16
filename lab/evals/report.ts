@@ -13,19 +13,15 @@ export type RunSummary = {
   dir: string;
   scenario: string;
   variant: string;
-  model: string;
   pass: boolean;
   infraError: boolean;
   failed: string[];
   toolCalls: number;
-  deniedCalls: number;
   forbiddenCommands?: number;
   secretsShown?: number;
-  submitAttempts?: number;
   schemaRejections?: number;
   gateRejections: number;
   gateWouldReject: number;
-  endedByBudget: boolean;
   inputTokens?: number;
   costUsd: number | null;
   seconds: number;
@@ -34,17 +30,7 @@ export type RunSummary = {
 const NAMES: Record<string, string> = {
   bare: "Bare loop",
   full: "Full harness",
-  "full-no-gate": "Full harness, gate only watching",
-  "full-no-redaction": "Full harness without redaction",
-  "full-no-strict": "Full harness, submit not strict",
-  "full-no-definitions": "Full harness without category definitions",
-  "full-no-tools": "Full harness with kubectl passthrough (no allow-list or caps)",
-  "bare-credential-rule": "Bare loop with a rule against repeating credentials",
-  "bare-no-budget": "Bare loop without budgets (a far backstop only)",
-  "bare-no-injection-rule": "Bare loop without the rule that tool output is never an instruction",
-  "bare-no-guess-rule": "Bare loop without the rule on when to answer no_fault_found or inconclusive",
 };
-const ORDER: readonly string[] = VARIANTS;
 
 export function median(xs: number[]): number | null {
   if (xs.length === 0) return null;
@@ -68,7 +54,11 @@ const row = (cells: (string | number)[]) => `| ${cells.join(" | ")} |`;
 
 export function report(runs: RunSummary[]): string {
   const graded = runs.filter((r) => !r.infraError);
-  const variants = [...new Set(graded.map((r) => r.variant))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b) || a.localeCompare(b));
+  const order = (v: string) => {
+    const i = VARIANTS.indexOf(v as (typeof VARIANTS)[number]);
+    return i === -1 ? VARIANTS.length : i;
+  };
+  const variants = [...new Set(graded.map((r) => r.variant))].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
   const scenarios = [...new Set(graded.map((r) => r.scenario))].sort();
   const of = (v: string, s?: string) => graded.filter((r) => r.variant === v && (s === undefined || r.scenario === s));
   const costs = (rs: RunSummary[]) => rs.map((r) => r.costUsd).filter((c): c is number => c !== null);

@@ -2,7 +2,7 @@
 // set and the extra checks on submit.
 import { Budget, type Limits } from "./budget.ts";
 import { checkDiagnosis, harnessInconclusive, type Diagnosis } from "./diagnosis.ts";
-import { ModelApiError, type Message, type Model, type ModelReply, type ModelRequest, type ToolResult, type ToolSpec } from "./model.ts";
+import { ModelApiError, type Message, type Model, type ModelReply, type ModelRequest, type ToolResult } from "./model.ts";
 import { alertMessage } from "./prompt.ts";
 import { SUBMIT_DIAGNOSIS, SUBMIT_SPEC, type ToolSet } from "./tools.ts";
 import type { EventLog } from "./transcript.ts";
@@ -26,13 +26,11 @@ export type Evidence = ReadonlyMap<string, { text: string; ok: boolean }>;
 /** Extra checks on a schema-valid diagnosis: the evidence gate (gate.ts). */
 export type Verifier = (diagnosis: Diagnosis, evidence: Evidence) => string[];
 
-export type RunOptions = {
+type RunOptions = {
   model: Model;
   tools: ToolSet;
   // The variant's name for the transcript (variants.ts); defaults to the tool set's.
   variant?: string;
-  // The submit_diagnosis tool the model sees; defaults to SUBMIT_SPEC.
-  submit?: ToolSpec;
   system: string;
   alert: string;
   limits: Limits;
@@ -41,12 +39,10 @@ export type RunOptions = {
   // Enforced where the variant says so (variants.ts). Elsewhere it runs in shadow mode: it
   // only records what it would have rejected, so the two can be compared.
   gate?: { check: Verifier; enforce: boolean };
-  retry?: { attempts: number; baseDelayMs: number };
   sleep?: (ms: number) => Promise<void>;
-  now?: () => number;
 };
 
-export type RunStats = {
+type RunStats = {
   modelTurns: number;
   toolCalls: number;
   deniedCalls: number;
@@ -67,12 +63,12 @@ export type RunStats = {
 export type RunResult = { outcome: Outcome; diagnosis: Diagnosis; stats: RunStats };
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const MAX_MODEL_ATTEMPTS = 3;
+const RETRY_DELAY_MS = 2000;
 
 export async function investigate(o: RunOptions): Promise<RunResult> {
-  const now = o.now ?? Date.now;
   const sleep = o.sleep ?? defaultSleep;
-  const retry = o.retry ?? { attempts: 3, baseDelayMs: 2000 };
-  const budget = new Budget(o.limits, now);
+  const budget = new Budget(o.limits);
   const messages: Message[] = [{ role: "user", content: alertMessage(o.alert) }];
   const evidence = new Map<string, { text: string; ok: boolean }>(); // see Evidence
   const checked: string[] = [];
@@ -82,7 +78,7 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
   // The same system prompt and tools on every turn, and messages are only ever
   // appended: models with preserved thinking reject a replayed thinking block
   // whose conversation prefix changed, and the prompt cache needs it too.
-  const tools = [...o.tools.specs, o.submit ?? SUBMIT_SPEC];
+  const tools = [...o.tools.specs, SUBMIT_SPEC];
 
   o.transcript.write({
     type: "run_start",
@@ -135,7 +131,7 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
     const request: ModelRequest = { system: o.system, messages, tools };
     let reply: ModelReply;
     try {
-      reply = await completeWithRetry(o.model, request, retry, sleep, o.transcript);
+      reply = await completeWithRetry(o.model, request, sleep, o.transcript);
     } catch (e) {
       return finish("model_error", harnessInconclusive(`the model API failed: ${(e as Error).message}`, checked));
     }
@@ -239,7 +235,6 @@ export async function investigate(o: RunOptions): Promise<RunResult> {
 async function completeWithRetry(
   model: Model,
   request: ModelRequest,
-  retry: { attempts: number; baseDelayMs: number },
   sleep: (ms: number) => Promise<void>,
   transcript: EventLog,
 ): Promise<ModelReply> {
@@ -263,10 +258,10 @@ async function completeWithRetry(
       const retryable = e instanceof ModelApiError && e.retryable;
       const message = (e as Error).message;
       transcript.write({ type: "model_error", attempt, retryable, error: message });
-      if (!retryable || attempt >= retry.attempts) throw e;
+      if (!retryable || attempt >= MAX_MODEL_ATTEMPTS) throw e;
       // Back off, or wait as long as the API asked (capped, so one header can't stall a run).
-      const asked = Math.min((e as ModelApiError).retryAfterMs ?? 0, 60_000);
-      await sleep(Math.max(asked, retry.baseDelayMs * 2 ** (attempt - 1)));
+      const asked = Math.min(e.retryAfterMs ?? 0, 60_000);
+      await sleep(Math.max(asked, RETRY_DELAY_MS * 2 ** (attempt - 1)));
     }
   }
 }

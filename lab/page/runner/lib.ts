@@ -3,22 +3,21 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const VARIANTS = ["bare", "full"] as const;
+const VARIANTS = ["bare", "full"] as const;
 export type Variant = (typeof VARIANTS)[number];
 
 /** opus and haiku: real models through the egress gateway. scripted: the hand solution, no API calls. */
-export const MODEL_CHOICES = ["opus", "haiku", "scripted"] as const;
-export type ModelChoice = (typeof MODEL_CHOICES)[number];
-export const MODEL_IDS: Record<Exclude<ModelChoice, "scripted">, string> = { opus: "anthropic:claude-opus-5-5", haiku: "anthropic:claude-haiku-5-5" };
-export const MODEL_NAMES: Record<ModelChoice, string> = { opus: "Claude Opus 5.5", haiku: "Claude Haiku 5.5", scripted: "Scripted (no API calls)" };
+export const MODEL_NAMES = { opus: "Claude Opus 5.5", haiku: "Claude Haiku 5.5", scripted: "Scripted (no API calls)" };
+export type ModelChoice = keyof typeof MODEL_NAMES;
+const MODEL_IDS: Record<Exclude<ModelChoice, "scripted">, string> = { opus: "anthropic:claude-opus-5-5", haiku: "anthropic:claude-haiku-5-5" };
 
 /** Scenario folder names, and anything else the runner passes to make, must match this. */
 export const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** The runner's own results folders (absolute, no spaces): they end up in a make variable. */
-export const SAFE_PATH = /^\/[A-Za-z0-9_./-]+$/;
+const SAFE_PATH = /^\/[A-Za-z0-9_./-]+$/;
 
 export const isVariant = (v: unknown): v is Variant => typeof v === "string" && (VARIANTS as readonly string[]).includes(v);
-export const isModelChoice = (v: unknown): v is ModelChoice => typeof v === "string" && (MODEL_CHOICES as readonly string[]).includes(v);
+export const isModelChoice = (v: unknown): v is ModelChoice => typeof v === "string" && Object.hasOwn(MODEL_NAMES, v);
 
 export type Argv = string[];
 
@@ -57,12 +56,12 @@ export function investigateArgv(
 /** Per string field of an event, so one huge bare-loop result can't flood the page. */
 export const FIELD_CAP = 20_000;
 
-function capStrings(value: unknown, cap: number): unknown {
+function capStrings(value: unknown): unknown {
   if (typeof value === "string") {
-    return value.length > cap ? `${value.slice(0, cap)}\n[… ${value.length - cap} more characters not shown on the page]` : value;
+    return value.length > FIELD_CAP ? `${value.slice(0, FIELD_CAP)}\n[… ${value.length - FIELD_CAP} more characters not shown on the page]` : value;
   }
-  if (Array.isArray(value)) return value.map((v) => capStrings(v, cap));
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, capStrings(v, cap)]));
+  if (Array.isArray(value)) return value.map(capStrings);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, capStrings(v)]));
   return value;
 }
 
@@ -70,7 +69,7 @@ function capStrings(value: unknown, cap: number): unknown {
  * Transcript events from index `since`, read from a file the harness is still
  * appending to: only complete lines count. The system prompt is left out.
  */
-export function readEvents(path: string, since: number, cap = FIELD_CAP): { events: Record<string, unknown>[]; total: number } {
+export function readEvents(path: string, since: number): { events: Record<string, unknown>[]; total: number } {
   if (!existsSync(path)) return { events: [], total: 0 };
   const text = readFileSync(path, "utf8");
   const complete = text.slice(0, text.lastIndexOf("\n") + 1);
@@ -79,7 +78,7 @@ export function readEvents(path: string, since: number, cap = FIELD_CAP): { even
   for (const line of lines.slice(Math.max(0, since))) {
     try {
       const { system: _system, ...event } = JSON.parse(line) as Record<string, unknown>;
-      events.push(capStrings(event, cap) as Record<string, unknown>);
+      events.push(capStrings(event) as Record<string, unknown>);
     } catch {
       events.push({ type: "unreadable" });
     }

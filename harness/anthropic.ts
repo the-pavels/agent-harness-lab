@@ -25,7 +25,7 @@ type Params = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type Effort = (typeof EFFORTS)[number];
 
-export type AnthropicOptions = {
+type AnthropicOptions = {
   model: string; // for example claude-opus-5-5
   baseURL: string; // the egress gateway, for example http://egress:8080
   effort: Effort;
@@ -140,7 +140,7 @@ export function readReply(response: Anthropic.Beta.BetaMessage): ModelReply {
 }
 
 /** SDK errors as ModelApiError, marked retryable or not. Anything else is a bug and passes through. */
-export function toModelApiError(e: unknown): unknown {
+function toModelApiError(e: unknown): unknown {
   // APIConnectionError (timeouts included) is a subclass of APIError in this SDK, so it goes first.
   if (e instanceof Anthropic.APIConnectionError) return new ModelApiError(`could not reach the model API: ${e.message}`, true);
   if (!(e instanceof Anthropic.APIError)) return e;

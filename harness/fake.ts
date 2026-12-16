@@ -67,7 +67,7 @@ export function lastToolResult(request: ModelRequest): { callId: string; content
  * Scripts come in two families, because the bare loop's kubectl passthrough and
  * the full harness's four tools need different calls for the same route.
  */
-export type ToolFamily = "passthrough" | "tools";
+type ToolFamily = "passthrough" | "tools";
 export type ScriptLibrary = Record<ToolFamily, Record<string, ScriptStep[]>>;
 
 /** Loads a module that exports `scripts: ScriptLibrary`, such as lab/scenarios/solutions.ts. */

@@ -19,7 +19,7 @@ export interface Kubectl {
   run(args: string[]): Promise<ExecResult>;
 }
 
-export type KubectlOptions = {
+type KubectlOptions = {
   kubectl: string; // absolute path to the binary
   kubeconfig: string; // the investigator's kubeconfig, never the admin one
   timeoutMs?: number;

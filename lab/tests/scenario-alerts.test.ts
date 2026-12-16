@@ -6,9 +6,20 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Sample } from "../../service/alerts/rules.ts";
 import { broken, firing, frontend, run, SHOP } from "../../service/tests/shop-samples.ts";
+import { scriptedScenarios, scripts } from "../scenarios/solutions.ts";
 
 const SCENARIO_DIR = join(import.meta.dirname, "../scenarios");
 const alertTxt = (scenario: string) => readFileSync(join(SCENARIO_DIR, scenario, "alert.txt"), "utf8").trim();
+
+test("every scenario in the default suite has a complete fixture and both scripted routes", () => {
+  assert.ok(scriptedScenarios.length > 0);
+  for (const id of scriptedScenarios) {
+    for (const file of ["alert.txt", "expected.json", "kustomization.yaml", "wait.sh"]) {
+      assert.ok(existsSync(join(SCENARIO_DIR, id, file)), `${id}/${file}`);
+    }
+    assert.ok(scripts.tools[id]?.length && scripts.passthrough[id]?.length, id);
+  }
+});
 
 // Each rule-based scenario: what the fault does to the shop, as the rules see it.
 const SCENARIOS: Record<string, (i: number) => Omit<Sample, "at" | "namespace">> = {

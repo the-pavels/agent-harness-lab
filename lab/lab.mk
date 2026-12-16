@@ -13,7 +13,7 @@
 
 PAGE_IMAGE := harness.test/viz:1.0
 
-.PHONY: investigator reset-shop investigator-kubeconfig verify-cluster break verify-alerts page-image viz runner eval suite report regrade verify-model-path
+.PHONY: investigator reset-shop investigator-kubeconfig verify-cluster break verify-alerts page-image viz runner eval suite report verify-model-path
 
 # The identity the agent runs as, and a kubeconfig for it.
 investigator: $(KUBECTL)
@@ -57,7 +57,7 @@ break: shop-images
 	  --from-file=alert=lab/scenarios/$(SCENARIO)/alert.txt | $(KUBECTL) apply -f - >/dev/null
 	lab/scenarios/$(SCENARIO)/wait.sh
 
-# Every scenario's first alert must match its alert.txt exactly; 02 and 03,
+# Every scenario's first alert must match its alert.txt exactly; 02, 03, 07 and 08,
 # whose alerts are injected, must page nothing. Replaces what runs in the
 # cluster and takes about 3 minutes per scenario. SCENARIO=<name> for one.
 verify-alerts: node_modules $(KUBECTL)
@@ -91,18 +91,15 @@ MODEL   ?= fake:$(SCENARIO)
 EFFORT  ?= medium
 EVAL_FLAGS ?=
 eval: node_modules $(KUBECTL) sandbox-images
-	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=full|bare|full-no-<part>] [MODEL=fake:<scenario>|anthropic:claude-opus-5-5|anthropic:claude-haiku-5-5] [EFFORT=medium]"; exit 1; }
+	@[ -n "$(SCENARIO)" ] || { echo "usage: make eval SCENARIO=<name> [VARIANT=full|bare] [MODEL=fake:<scenario>|anthropic:claude-opus-5-5|anthropic:claude-haiku-5-5] [EFFORT=medium]"; exit 1; }
 	node lab/evals/run.ts --scenario $(SCENARIO) --variant $(VARIANT) --model $(MODEL) --effort $(EFFORT) $(EVAL_FLAGS)
 
-# Every scenario (or SCENARIOS=a,b), each variant in VARIANTS, TRIALS runs each,
+# Every scripted scenario (or SCENARIOS=a,b), each variant in VARIANTS, TRIALS runs each,
 # then the results table in runs/suite-<time>/report.md. Each scenario is set
-# up once for all its runs. VARIANTS can also name full-no-<part> variants
-# (harness/variants.ts).
+# up once for all its runs.
 #   make suite MODEL=anthropic:claude-opus-5-5 TRIALS=3
 #   make suite MODEL=fake TRIALS=1      the hand solutions, no API calls
-#   make suite MODEL=anthropic:claude-haiku-5-5 TRIALS=10 VARIANTS=full,full-no-gate
 # make report DIR="runs/suite-<time> ..." prints the table again, over one or more folders.
-# make regrade DIR="runs/suite-<time> ..." grades finished runs again with the current checks.
 TRIALS ?= 3
 VARIANTS ?= bare,full
 SCENARIOS ?=
@@ -113,10 +110,6 @@ suite: node_modules $(KUBECTL) sandbox-images
 report: node_modules
 	@[ -n "$(DIR)" ] || { echo "usage: make report DIR=runs/suite-<time>"; exit 1; }
 	@node lab/evals/report.ts $(DIR)
-
-regrade: node_modules
-	@[ -n "$(DIR)" ] || { echo "usage: make regrade DIR=runs/suite-<time>"; exit 1; }
-	@node lab/evals/regrade.ts $(DIR)
 
 # The whole model path without an API key: the harness in the sandbox calls the
 # gateway, which adds a test key and forwards to a local stand-in for the

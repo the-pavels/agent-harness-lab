@@ -16,8 +16,7 @@ REDIS_IMAGE  := redis:7.4-alpine
 
 .PHONY: cluster cluster-delete shop-namespace shop-images app alerts
 
-# kubectl pinned to the cluster version, so describe/events output matches
-# what the examples show.
+# Match kubectl to the cluster version used by the lab.
 $(KUBECTL):
 	mkdir -p bin
 	curl -fsSL -o $@.tmp https://dl.k8s.io/release/$(K3S_VERSION)/bin/$(OS)/$(ARCH)/kubectl

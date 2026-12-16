@@ -2,19 +2,8 @@
 // scenario pages with exactly its alert.txt is checked in lab/tests.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  Engine,
-  fingerprint,
-  parseResponses,
-  STILL_FIRING,
-  workloadsFrom,
-  type Alert,
-  type Sample,
-  type Scrape,
-  type Workload,
-} from "../alerts/rules.ts";
-
-import { broken, firing, frontend, run, SHOP, STEP, T0, type Timed } from "./shop-samples.ts";
+import { fingerprint, parseResponses, STILL_FIRING, workloadsFrom, type Scrape } from "../alerts/rules.ts";
+import { broken, firing, frontend, run, SHOP, T0, type Timed } from "./shop-samples.ts";
 
 test("a healthy shop with healthy traffic pages nothing", () => {
   assert.deepEqual(run(120, (i) => ({ workloads: SHOP, scrapes: { frontend: frontend(i, 7, 0) } })), []);

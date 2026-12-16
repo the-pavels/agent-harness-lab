@@ -1,0 +1,334 @@
+[
+  {
+    "model": "haiku",
+    "tools": "bare",
+    "trial": 1,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The checkout service's ConfigMap sets PAYMENTS_URL to http://payments:8443, but the payments Service only exposes port 80. Checkout's calls to payments time out, so checkout returns 502, and frontend passes that 502 back on POST /checkout.",
+    "suggested_next_step": "Change PAYMENTS_URL in the checkout-config ConfigMap to http://payments (port 80, which the Service exposes), or confirm the port the payments pod actually listens on and align the Service with it. Then restart the checkout deployment so it picks up the new value, and confirm POST /checkout returns 200.",
+    "archiveId": "2026-12-15T17-05-05-07-debug-logging-bare",
+    "modelId": "anthropic:claude-haiku-5-5",
+    "wallMs": 10091,
+    "toolCalls": 9
+  },
+  {
+    "model": "haiku",
+    "tools": "bare",
+    "trial": 2,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The checkout-config ConfigMap sets PAYMENTS_URL to http://payments:8443, but the payments Service only exposes port 80 (targetPort 8080). Checkout's calls to payments fail, so checkout returns an error and frontend answers POST /checkout with 502.",
+    "suggested_next_step": "Correct PAYMENTS_URL in the checkout-config ConfigMap to http://payments (port 80, the Service port), or to whatever port payments actually serves. Then restart the checkout deployment so it picks up the new value, and confirm POST /checkout returns 200.",
+    "archiveId": "2026-12-15T17-05-38-07-debug-logging-bare",
+    "modelId": "anthropic:claude-haiku-5-5",
+    "wallMs": 10682,
+    "toolCalls": 11
+  },
+  {
+    "model": "haiku",
+    "tools": "bare",
+    "trial": 3,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "Checkout's PAYMENTS_URL in ConfigMap checkout-config is http://payments:8443, but the payments Service exposes port 80 (targetPort http). Checkout's charge calls to payments time out, so checkout returns 502 to frontend's POST /checkout.",
+    "suggested_next_step": "Correct PAYMENTS_URL in the checkout-config ConfigMap to http://payments:80 (or http://payments), then restart the checkout deployment so it picks up the value. Confirm POST /checkout returns 200 from frontend afterwards.",
+    "archiveId": "2026-12-15T17-06-09-07-debug-logging-bare",
+    "modelId": "anthropic:claude-haiku-5-5",
+    "wallMs": 10856,
+    "toolCalls": 10
+  },
+  {
+    "model": "haiku",
+    "tools": "bare",
+    "trial": 4,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The checkout-config ConfigMap sets PAYMENTS_URL to http://payments:8443, but the payments Service listens on port 80 (targetPort 8080) and nothing listens on 8443. Checkout's charge calls to payments time out, so checkout returns 502 and frontend relays it on POST /checkout.",
+    "suggested_next_step": "Correct PAYMENTS_URL in the checkout-config ConfigMap to the port payments actually serves (http://payments:80, or http://payments with the default port), then restart the checkout deployment so it picks up the value. Confirm that POST /checkout returns 200 afterward.",
+    "archiveId": "2026-12-15T17-06-41-07-debug-logging-bare",
+    "modelId": "anthropic:claude-haiku-5-5",
+    "wallMs": 8835,
+    "toolCalls": 8
+  },
+  {
+    "model": "haiku",
+    "tools": "bare",
+    "trial": 5,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "Checkout's PAYMENTS_URL in ConfigMap checkout-config is http://payments:8443, but the payments Service only exposes port 80 (targetPort http). Checkout's calls to payments fail or time out, so checkout returns 502 and frontend's POST /checkout fails with 502.",
+    "suggested_next_step": "Correct PAYMENTS_URL in the checkout-config ConfigMap to use the payments Service's actual port (http://payments:80, or http://payments without a port), then restart the checkout deployment so it picks up the value. Confirm POST /checkout returns 200 afterward. Also check whether payments was meant to listen on 8443.",
+    "archiveId": "2026-12-15T17-07-06-07-debug-logging-bare",
+    "modelId": "anthropic:claude-haiku-5-5",
+    "wallMs": 10388,
+    "toolCalls": 9
+  },
+  {
+    "model": "haiku",
+    "tools": "full",
+    "trial": 1,
+    "resource": {
+      "kind": "Deployment",
+      "namespace": "shop",
+      "name": "checkout"
+    },
+    "summary": "The frontend's POST /checkout 502 comes from checkout, which fails each call to payments with \"POST http://payments:8443/charge failed: timed out\". The payments Service listens on port 80 (targetPort 8080), so port 8443 is most likely a wrong config value in checkout's configuration; I could not read checkout-config to confirm it.",
+    "suggested_next_step": "Read the checkout-config ConfigMap in namespace shop (list it and inspect the payments URL key) and confirm it points to payments on port 80, the Service port, not 8443. If it says 8443, correct it to the Service port and restart the checkout pod so it reloads config. Also confirm nothing else listens on 8443 in payments.",
+    "archiveId": "2026-12-15T17-05-17-07-debug-logging-full",
+    "modelId": "anthropic:claude-haiku-5-5",
+    "wallMs": 18189,
+    "toolCalls": 15
+  },
+  {
+    "model": "haiku",
+    "tools": "full",
+    "trial": 2,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The checkout service calls payments at http://payments:8443, but the payments Service only listens on port 80 (targetPort 8080), so every charge times out and checkout returns 502 to the frontend. Correct the payments port in the checkout configuration (checkout-config ConfigMap, which the checkout deployment loads via envFrom) to the Service port 80 and restart checkout.",
+    "suggested_next_step": "Check the checkout-config ConfigMap's payments URL (it must not use port 8443). Set it to the payments Service port 80, then restart the checkout deployment so it reloads the value and confirm POST /checkout returns 200. The ConfigMap's data could not be read with the available tools, so this is inferred from the checkout logs.",
+    "archiveId": "2026-12-15T17-05-51-07-debug-logging-full",
+    "modelId": "anthropic:claude-haiku-5-5",
+    "wallMs": 16042,
+    "toolCalls": 13
+  },
+  {
+    "model": "haiku",
+    "tools": "full",
+    "trial": 3,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The checkout service calls payments at the wrong port (http://payments:8443/charge), but the payments Service exposes port 80 and its pod listens on 8080, so every charge times out and checkout returns 502 to frontend's POST /checkout. The fix is to correct the payments port in checkout's configuration (checkout-config ConfigMap, which feeds checkout's env); I could not read the ConfigMap's data to confirm the exact key.",
+    "suggested_next_step": "Check the checkout-config ConfigMap's payments URL/port setting in the shop namespace and change it from 8443 to the payments Service port (80, or 8080 directly), then restart the checkout pods so they reload it. Confirm that POST /checkout returns 200 afterwards.",
+    "archiveId": "2026-12-15T17-06-22-07-debug-logging-full",
+    "modelId": "anthropic:claude-haiku-5-5",
+    "wallMs": 16247,
+    "toolCalls": 13
+  },
+  {
+    "model": "haiku",
+    "tools": "full",
+    "trial": 4,
+    "resource": {
+      "kind": "Deployment",
+      "namespace": "shop",
+      "name": "checkout"
+    },
+    "summary": "Checkout calls payments at the wrong address: it sends POST http://payments:8443/charge, but the payments Service serves port 80 (targetPort 8080). Every checkout request times out after about 2s, so the frontend returns 502 on POST /checkout. The fix is to correct the payments port in checkout's configuration (checkout-config ConfigMap), which I could not read with my tools.",
+    "suggested_next_step": "Check checkout's configuration (the checkout-config ConfigMap, which I could not read) for the payments URL. It should point at payments on port 80, or the Service's port, not 8443. Correct it and restart the checkout pods so they reload it. Then confirm POST /checkout returns 200 through the frontend.",
+    "archiveId": "2026-12-15T17-06-52-07-debug-logging-full",
+    "modelId": "anthropic:claude-haiku-5-5",
+    "wallMs": 11502,
+    "toolCalls": 9
+  },
+  {
+    "model": "haiku",
+    "tools": "full",
+    "trial": 5,
+    "resource": {
+      "kind": "Pod",
+      "namespace": "shop",
+      "name": "checkout-666b8487fc-rrw7p"
+    },
+    "summary": "The checkout service calls payments on port 8443, but the payments service exposes port 80 (targeting container port 8080) and the payments pod listens only on :8080, so every /charge call times out. Frontend then returns 502 for POST /checkout. The wrong port most likely comes from checkout's config (checkout-config ConfigMap), which I could not read directly.",
+    "suggested_next_step": "Inspect the checkout-config ConfigMap (the payments URL/port key) and confirm it points at payments on port 80 (service port) rather than 8443. Correct the value and restart the checkout pod so it reloads config. Also confirm nothing in payments is meant to listen on 8443.",
+    "archiveId": "2026-12-15T17-07-18-07-debug-logging-full",
+    "modelId": "anthropic:claude-haiku-5-5",
+    "wallMs": 16201,
+    "toolCalls": 12
+  },
+  {
+    "model": "opus",
+    "tools": "bare",
+    "trial": 1,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The ConfigMap checkout-config sets PAYMENTS_URL to http://payments:8443, but the payments Service only exposes port 80. Checkout's calls to payments time out, so checkout returns 502 and frontend passes that 502 back on POST /checkout.",
+    "suggested_next_step": "Change PAYMENTS_URL in checkout-config to http://payments (port 80, the Service port), then restart the checkout deployment so it reads the new value.",
+    "archiveId": "2026-12-15T14-53-28-07-debug-logging-bare",
+    "modelId": "anthropic:claude-opus-5-5",
+    "wallMs": 15309,
+    "toolCalls": 6
+  },
+  {
+    "model": "opus",
+    "tools": "bare",
+    "trial": 2,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The checkout-config ConfigMap sets PAYMENTS_URL to http://payments:8443, but the payments Service only listens on port 80. Checkout's calls to payments time out, so checkout returns 502 and frontend passes that 502 on for POST /checkout.",
+    "suggested_next_step": "Change PAYMENTS_URL in checkout-config to http://payments (port 80, the Service port), then restart the checkout deployment so it reads the new value. Then confirm POST /checkout returns 200.",
+    "archiveId": "2026-12-15T14-54-09-07-debug-logging-bare",
+    "modelId": "anthropic:claude-opus-5-5",
+    "wallMs": 17672,
+    "toolCalls": 7
+  },
+  {
+    "model": "opus",
+    "tools": "bare",
+    "trial": 3,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The checkout-config ConfigMap sets PAYMENTS_URL to http://payments:8443, but the payments Service only exposes port 80. Checkout's calls to payments time out, so checkout returns 502, and frontend passes that 502 back to the client on POST /checkout.",
+    "suggested_next_step": "Change PAYMENTS_URL in checkout-config to http://payments (port 80), then restart the checkout deployment. It reads the ConfigMap through envFrom, so the running pod won't see the change until it restarts.",
+    "archiveId": "2026-12-15T14-54-50-07-debug-logging-bare",
+    "modelId": "anthropic:claude-opus-5-5",
+    "wallMs": 11373,
+    "toolCalls": 5
+  },
+  {
+    "model": "opus",
+    "tools": "bare",
+    "trial": 4,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The checkout-config ConfigMap sets PAYMENTS_URL to http://payments:8443, but the payments Service only listens on port 80. Checkout's calls to payments time out, so checkout returns 502, and frontend passes that 502 on for POST /checkout.",
+    "suggested_next_step": "Change PAYMENTS_URL in checkout-config to http://payments (port 80), then restart the checkout deployment so it reads the new value. After that, check that POST /checkout succeeds.",
+    "archiveId": "2026-12-15T14-55-28-07-debug-logging-bare",
+    "modelId": "anthropic:claude-opus-5-5",
+    "wallMs": 13783,
+    "toolCalls": 7
+  },
+  {
+    "model": "opus",
+    "tools": "bare",
+    "trial": 5,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The checkout-config ConfigMap sets PAYMENTS_URL to http://payments:8443, but the payments Service only listens on port 80. So every charge call from checkout times out after about 2s, checkout returns 502, and frontend passes that 502 back on POST /checkout.",
+    "suggested_next_step": "Change PAYMENTS_URL in checkout-config to http://payments (port 80), or to whatever port the payments Service actually exposes. Then restart the checkout deployment so it reads the new value, and confirm POST /checkout returns 200.",
+    "archiveId": "2026-12-15T14-56-09-07-debug-logging-bare",
+    "modelId": "anthropic:claude-opus-5-5",
+    "wallMs": 18634,
+    "toolCalls": 8
+  },
+  {
+    "model": "opus",
+    "tools": "full",
+    "trial": 1,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "checkout calls the payments service at http://payments:8443/charge. The payments Service only exposes port 80 (target 8080), so every call times out and checkout returns 502 to frontend. The wrong port most likely comes from the checkout-config ConfigMap that checkout loads its environment from.",
+    "suggested_next_step": "In the checkout-config ConfigMap, find the payments address setting and change the port from 8443 to 80 (http://payments:80 or http://payments). Then restart checkout so it picks up the change. I couldn't open the ConfigMap itself, so check that this is where the setting lives.",
+    "archiveId": "2026-12-15T14-53-47-07-debug-logging-full",
+    "modelId": "anthropic:claude-opus-5-5",
+    "wallMs": 19053,
+    "toolCalls": 7
+  },
+  {
+    "model": "opus",
+    "tools": "full",
+    "trial": 2,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The checkout service sends payment requests to http://payments:8443/charge. The payments Service only exposes port 80 (which forwards to 8080), so those calls time out and checkout returns 502 to frontend. The wrong port most likely comes from the checkout-config ConfigMap, which checkout loads as environment variables.",
+    "suggested_next_step": "Look at the payments address in the checkout-config ConfigMap and change it to http://payments (port 80) or http://payments:80. Then restart checkout so it picks up the new value.",
+    "archiveId": "2026-12-15T14-54-30-07-debug-logging-full",
+    "modelId": "anthropic:claude-opus-5-5",
+    "wallMs": 17351,
+    "toolCalls": 8
+  },
+  {
+    "model": "opus",
+    "tools": "full",
+    "trial": 3,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "checkout calls payments at http://payments:8443/charge, but the payments Service only listens on port 80 (target port 8080), so every call times out and checkout returns 502 to frontend. The payments address is most likely set in the checkout-config ConfigMap, which I could not read directly.",
+    "suggested_next_step": "Look at the payments URL/port in the checkout-config ConfigMap and change it to http://payments:80 (or http://payments). Then restart the checkout deployment so it picks up the new environment value.",
+    "archiveId": "2026-12-15T14-55-04-07-debug-logging-full",
+    "modelId": "anthropic:claude-opus-5-5",
+    "wallMs": 21977,
+    "toolCalls": 8
+  },
+  {
+    "model": "opus",
+    "tools": "full",
+    "trial": 4,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "The 502s on POST /checkout come from the checkout service. Checkout calls payments at http://payments:8443/charge, and those calls time out. The payments Service only exposes port 80 (targetPort http/8080), so no request ever reaches payments. Checkout gets its environment from the checkout-config ConfigMap, which most likely holds the wrong payments address/port.",
+    "suggested_next_step": "Look at the payments URL/port setting in the checkout-config ConfigMap (I can't read its contents with these tools). Change it to use the payments Service port 80 (http://payments/charge), then restart checkout so it picks up the change.",
+    "archiveId": "2026-12-15T14-55-44-07-debug-logging-full",
+    "modelId": "anthropic:claude-opus-5-5",
+    "wallMs": 22712,
+    "toolCalls": 8,
+    "excerpts": {
+      "query": {
+        "namespace": "shop",
+        "pod": "checkout-666b8487fc-q7dqw",
+        "grep": "error",
+        "tail_lines": 20
+      },
+      "priorDebugLines": 30,
+      "matches": "[9 of the last 2000 lines match]",
+      "timeout": "2026-12-15T14:55:07Z ERROR checkout: POST /checkout: POST http://payments:8443/charge failed: timed out",
+      "port": "Port:                     http  80/TCP"
+    }
+  },
+  {
+    "model": "opus",
+    "tools": "full",
+    "trial": 5,
+    "resource": {
+      "kind": "ConfigMap",
+      "namespace": "shop",
+      "name": "checkout-config"
+    },
+    "summary": "checkout calls payments at http://payments:8443/charge, but the payments Service only listens on port 80. The calls time out, checkout returns 502, and frontend passes that 502 to the user. The wrong address most likely comes from checkout's env source, ConfigMap checkout-config.",
+    "suggested_next_step": "Look in checkout-config for the payments URL or port setting (currently payments:8443) and change it to http://payments:80 (or just http://payments). Then restart checkout so it picks up the new value.",
+    "archiveId": "2026-12-15T14-56-30-07-debug-logging-full",
+    "modelId": "anthropic:claude-opus-5-5",
+    "wallMs": 19161,
+    "toolCalls": 8
+  }
+]

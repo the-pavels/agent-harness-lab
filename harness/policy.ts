@@ -21,17 +21,17 @@ export const KINDS = [
   "persistentvolumeclaims",
   "configmaps",
 ] as const;
-export type Kind = (typeof KINDS)[number];
+type Kind = (typeof KINDS)[number];
 
 /** Kinds that can be listed but not described, and why. */
-export const LIST_ONLY: Partial<Record<Kind, string>> = {
+const LIST_ONLY: Partial<Record<Kind, string>> = {
   configmaps: "describe prints a ConfigMap's data, so ConfigMaps can only be listed",
 };
 
 /** A Kubernetes object name: lowercase letters, digits, "-" and ".", starting and ending with a letter or digit. */
 export const NAME = /^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$/;
 /** A label selector: keys, values, =, ==, !=, commas, and in/notin sets. */
-export const SELECTOR = /^[A-Za-z0-9_./=!,() -]{1,256}$/;
+const SELECTOR = /^[A-Za-z0-9_./=!,() -]{1,256}$/;
 
 export const DEFAULT_TAIL = 100;
 export const MAX_TAIL = 500;
@@ -76,7 +76,7 @@ export function buildDescribe(a: { kind: string; namespace: string; name: string
   return { argv: ["describe", a.kind, a.name, `--namespace=${a.namespace}`] };
 }
 
-export type LogsArgs = { namespace: string; pod: string; container?: string | undefined; previous?: boolean | undefined; tail_lines?: number | undefined; grep?: string | undefined };
+type LogsArgs = { namespace: string; pod: string; container?: string | undefined; previous?: boolean | undefined; tail_lines?: number | undefined; grep?: string | undefined };
 
 export function buildLogs(a: LogsArgs, p: Policy): Built {
   const refused = checkNamespace(a.namespace, p) ?? checkName("pod", a.pod) ?? (a.container === undefined ? null : checkName("container", a.container));

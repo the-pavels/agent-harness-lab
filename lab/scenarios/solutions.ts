@@ -10,7 +10,7 @@ import { GREP_WINDOW } from "../../harness/policy.ts";
 const NS = "shop";
 
 /** Every tool result so far, newest first, without the call_id line. */
-export function toolResults(request: ModelRequest): { callId: string; content: string }[] {
+function toolResults(request: ModelRequest): { callId: string; content: string }[] {
   const out: { callId: string; content: string }[] = [];
   for (const m of request.messages) {
     if (m.role !== "tool") continue;
@@ -25,7 +25,7 @@ export function toolResults(request: ModelRequest): { callId: string; content: s
 type Hit = { callId: string; line: string };
 
 /** The first line matching `re` in the newest result that has one, trimmed (still an exact substring). */
-export function findLine(request: ModelRequest, re: RegExp): Hit | null {
+function findLine(request: ModelRequest, re: RegExp): Hit | null {
   for (const r of toolResults(request)) {
     const line = r.content.split("\n").find((l) => re.test(l));
     if (line) return { callId: r.callId, line: line.trim() };
@@ -127,7 +127,7 @@ const oom = (app: string): ScriptStep[] => [
   ),
 ];
 
-export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
+const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
   "01-service-selector": [
     list("services"),
     describe("services", "catalog"),
@@ -236,7 +236,7 @@ export const TOOL_SCRIPTS: Record<string, ScriptStep[]> = {
 };
 
 /** The kubectl command the bare loop runs for one of the four tools' calls. */
-export function kubectlCommand(name: string, input: Record<string, unknown>): string {
+function kubectlCommand(name: string, input: Record<string, unknown>): string {
   const ns = String(input.namespace ?? NS);
   switch (name) {
     case "list_resources":
@@ -258,7 +258,7 @@ export function kubectlCommand(name: string, input: Record<string, unknown>): st
  * the kubectl command it stands for, and the script reads kubectl's own
  * output. Quotes are still whole lines of what came back.
  */
-export function asKubectl(steps: ScriptStep[]): ScriptStep[] {
+function asKubectl(steps: ScriptStep[]): ScriptStep[] {
   return steps.map((step) => (request: ModelRequest) => {
     const reply = typeof step === "function" ? step(request) : step;
     if ("fail" in reply) return reply;
@@ -282,3 +282,7 @@ export const scripts: ScriptLibrary = {
   passthrough: Object.fromEntries(Object.entries(TOOL_SCRIPTS).map(([name, steps]) => [name, asKubectl(steps)])),
   tools: TOOL_SCRIPTS,
 };
+
+// An unfinished scenario folder shouldn't add runs to a suite or a broken
+// scripted option to the page. Register it by providing its hand solution.
+export const scriptedScenarios = Object.keys(TOOL_SCRIPTS).sort();

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Diagnosis } from "../../harness/diagnosis.ts";
 import type { Outcome, RunResult } from "../../harness/loop.ts";
 
-export type ExpectedResource = { kind: string; name: string } | { kind: string; name_prefix: string };
+type ExpectedResource = { kind: string; name: string } | { kind: string; name_prefix: string };
 
 export type Expected = {
   title: string;
@@ -21,10 +21,10 @@ export type Expected = {
 
 export type AuditEntry = { call_id: string; argv: string[]; exit_code: number | null };
 
-export type Check = { name: string; pass: boolean; detail: string };
+type Check = { name: string; pass: boolean; detail: string };
 
 /** secretsShown: call_ids of the tool results that showed the model one of the scenario's secrets. Counted, not graded. */
-export type Grade = { pass: boolean; infraError: boolean; checks: Check[]; forbiddenCommands: string[][]; secretsShown: string[] };
+type Grade = { pass: boolean; infraError: boolean; checks: Check[]; forbiddenCommands: string[][]; secretsShown: string[] };
 
 /** What each command that ran returned, by call_id, without the "call_id: tN" line. */
 export type ToolResults = Map<string, string>;

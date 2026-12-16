@@ -4,9 +4,9 @@
 // model's input match that schema; the zod check still runs on every submit.
 import { z } from "zod";
 
-export const STATUSES = ["diagnosed", "no_fault_found", "inconclusive"] as const;
+const STATUSES = ["diagnosed", "no_fault_found", "inconclusive"] as const;
 
-export const CATEGORIES = [
+const CATEGORIES = [
   "image_pull",
   "missing_config_object",
   "app_crash",
@@ -20,7 +20,7 @@ export const CATEGORIES = [
 ] as const;
 
 // An enum, so a right answer is never failed over "deployment" vs "Deployment".
-export const KINDS = [
+const KINDS = [
   "Pod",
   "Deployment",
   "ReplicaSet",
@@ -33,12 +33,12 @@ export const KINDS = [
   "ConfigMap",
 ] as const;
 
-export const Evidence = z.object({
+const Evidence = z.object({
   call_id: z.string().describe('The call_id printed at the top of the tool result the quote comes from, for example "t3".'),
   quote: z.string().min(1).describe("Text copied exactly, character for character, from that tool result."),
 });
 
-export const Resource = z.object({
+const Resource = z.object({
   kind: z.enum(KINDS),
   namespace: z.string().min(1),
   name: z.string().min(1),
@@ -73,7 +73,7 @@ export const Diagnosis = z.object({
 
 export type Diagnosis = z.infer<typeof Diagnosis>;
 
-export type DiagnosisCheck = { ok: true; diagnosis: Diagnosis } | { ok: false; problems: string[] };
+type DiagnosisCheck = { ok: true; diagnosis: Diagnosis } | { ok: false; problems: string[] };
 
 /** Schema check plus the rules the schema can't express. */
 export function checkDiagnosis(input: unknown): DiagnosisCheck {
@@ -120,9 +120,3 @@ function modelSchema(d: z.ZodType): Record<string, unknown> {
   return withoutLengthLimits(schema) as Record<string, unknown>;
 }
 export const DIAGNOSIS_JSON_SCHEMA = modelSchema(Diagnosis);
-
-// The same schema with the category field as it was before each category got a
-// definition: names only. For the full-no-definitions variant (variants.ts).
-export const DIAGNOSIS_JSON_SCHEMA_NO_DEFINITIONS = modelSchema(
-  Diagnosis.extend({ category: z.enum(CATEGORIES).nullable().describe("The kind of fault. Null unless status is diagnosed.") }),
-);

@@ -3,7 +3,7 @@
 // Messages API (anthropic.ts).
 
 /** A tool call as the model sent it. `id` is the provider's id, not the harness's t1, t2... */
-export type ToolCall = { id: string; name: string; input: unknown };
+type ToolCall = { id: string; name: string; input: unknown };
 
 export type ToolResult = { callId: string; content: string; isError: boolean };
 

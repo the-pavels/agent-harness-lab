@@ -3,11 +3,10 @@
 //   node harness/cli.ts --variant full --namespaces shop --model anthropic:claude-opus-5-5 --effort medium --alert "..." --out runs/x
 //   node harness/cli.ts --variant full --namespaces shop --model fake:<name> --scripts <module> --alert "..." --out runs/x
 //
-// Variants: bare, the bare loop with one kubectl passthrough tool; full, the
-// full harness with four compact tools behind an allow-list, credential
-// redaction and the evidence gate; and full-no-<part>, the full harness with one
-// part taken out (variants.ts). Wherever the gate is off it runs in shadow mode
-// and only records what it would have rejected.
+// Variants: bare, the bare loop with one kubectl passthrough tool; and full,
+// the full harness with four compact tools behind an allow-list, credential
+// redaction and the evidence gate (variants.ts). In bare mode the gate runs in
+// shadow mode and only records what it would have rejected.
 //
 // --namespaces is the allow-list for the four tools, and the namespaces whose
 // permissions are checked before the run starts. fake:<name> replays a script
@@ -21,14 +20,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { AnthropicModel, EFFORTS, type Effort } from "./anthropic.ts";
-import { BACKSTOP_LIMITS, DEFAULT_LIMITS } from "./budget.ts";
+import { DEFAULT_LIMITS } from "./budget.ts";
 import { loadScripts, pickScript, ScriptedModel } from "./fake.ts";
 import { checkEvidence } from "./gate.ts";
 import { realKubectl } from "./kubectl.ts";
 import { investigate } from "./loop.ts";
 import type { Model } from "./model.ts";
 import { systemPrompt } from "./prompt.ts";
-import { compactTools, passthroughTools, submitSpec } from "./tools.ts";
+import { compactTools, passthroughTools } from "./tools.ts";
 import { parseVariant, VARIANTS } from "./variants.ts";
 import { jsonlFile } from "./transcript.ts";
 
@@ -97,18 +96,14 @@ for (const ns of namespaces) {
 }
 
 mkdirSync(values.out, { recursive: true });
-const limits = variant.budget ? DEFAULT_LIMITS : BACKSTOP_LIMITS;
 const result = await investigate({
   model: await makeModel(values.model),
   variant: variant.name,
-  tools: passthrough
-    ? passthroughTools(kubectl, { redact: variant.redact })
-    : compactTools(kubectl, { namespaces }, { redact: variant.redact }),
+  tools: passthrough ? passthroughTools(kubectl) : compactTools(kubectl, { namespaces }),
   gate: { check: checkEvidence, enforce: variant.gate },
-  submit: submitSpec({ strict: variant.strict, definitions: variant.definitions }),
-  system: systemPrompt(limits, { credentialRule: variant.credentialRule, budgetRule: variant.budget, injectionRule: variant.injectionRule, guessRule: variant.guessRule }),
+  system: systemPrompt(DEFAULT_LIMITS),
   alert: values.alert,
-  limits,
+  limits: DEFAULT_LIMITS,
   transcript: jsonlFile(join(values.out, "transcript.jsonl")),
   audit: jsonlFile(join(values.out, "audit.jsonl")),
 });

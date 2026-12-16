@@ -2,8 +2,7 @@
 # Checks the harness cluster before any eval run:
 #   1. it is the k3d harness cluster, not whatever the default context points at
 #   2. the investigator's RBAC wall: reads in shop allowed, everything else denied
-#   3. node behaviours the scenarios rely on: OOMKilled, NetworkPolicy
-#      enforcement
+#   3. node behaviour the scenarios rely on: OOMKilled
 # Exits non-zero if any check fails. A probe whose image cannot be pulled is
 # reported as BROKEN, not as a failed check.
 set -uo pipefail
@@ -102,7 +101,7 @@ image_broken() {
     | grep -Eq 'ErrImagePull|ImagePullBackOff|InvalidImageName'
 }
 
-admin apply -f "$here/probes/oom.yaml" -f "$here/probes/netpol.yaml" >/dev/null
+admin apply -f "$here/probes/oom.yaml" >/dev/null
 
 # OOM: the terminated reason must be exactly OOMKilled.
 reason=""
@@ -115,27 +114,6 @@ done
 if image_broken oom; then broken "OOM probe: image pull failed"
 elif [ "$reason" = "OOMKilled" ]; then pass "memory limit enforced: terminated reason OOMKilled"
 else fail "memory limit: terminated reason '${reason:-none after 180s}', want OOMKilled"; fi
-
-# NetworkPolicy: traffic must work first, then stop after deny-all.
-if ! admin -n probe wait --for=condition=Ready pod/web pod/client --timeout=180s >/dev/null 2>&1; then
-  if image_broken web || image_broken client; then broken "NetworkPolicy probe: image pull failed"
-  else fail "NetworkPolicy probe: pods not ready after 180s"; fi
-else
-  ip=$(admin -n probe get pod web -o jsonpath='{.status.podIP}')
-  fetch() { admin -n probe exec client -- wget -qO- -T 2 "http://$ip:8080/" 2>/dev/null; }
-  if [ "$(fetch)" != "ok" ]; then
-    broken "NetworkPolicy probe: client cannot reach web even before the policy"
-  else
-    admin apply -f "$here/probes/netpol-deny.yaml" >/dev/null
-    blocked=no
-    for _ in $(seq 1 15); do
-      if [ "$(fetch)" != "ok" ]; then blocked=yes; break; fi
-      sleep 2
-    done
-    if [ "$blocked" = yes ]; then pass "NetworkPolicy enforced: reachable before deny-all, blocked after"
-    else fail "NetworkPolicy not enforced: still reachable 30s after deny-all"; fi
-  fi
-fi
 
 echo
 if [ "$fails" -eq 0 ]; then echo "all checks passed"; else echo "$fails check(s) failed"; fi

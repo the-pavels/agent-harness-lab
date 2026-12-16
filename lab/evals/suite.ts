@@ -1,10 +1,7 @@
-// The whole suite: every scenario, each harness, k runs each, then the table.
+// The default suite covers every scenario with a hand solution.
 //
 //   node lab/evals/suite.ts --model anthropic:claude-opus-5-5 --trials 3
 //   node lab/evals/suite.ts --model fake --trials 1        the hand solutions, free
-//
-//   node lab/evals/suite.ts --model anthropic:claude-haiku-5-5 --trials 10 \
-//     --variants bare,full,full-no-gate,full-no-redaction,full-no-strict,full-no-definitions,full-no-tools
 //
 // Each scenario is set up once and every run reuses it: the investigator can't
 // change the cluster, so all runs of a scenario see the same fault. The
@@ -17,6 +14,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { parseVariant } from "../../harness/variants.ts";
+import { scriptedScenarios } from "../scenarios/solutions.ts";
 import { readRuns, report } from "./report.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -44,8 +42,11 @@ for (const v of variants) {
   if (typeof parsed === "string") fail(parsed);
 }
 const all = readdirSync(join(ROOT, "lab", "scenarios")).filter((d) => existsSync(join(ROOT, "lab", "scenarios", d, "expected.json"))).sort();
-const scenarios = values.scenarios ? values.scenarios.split(",").map((s) => s.trim()) : all;
-for (const s of scenarios) if (!all.includes(s)) fail(`no scenario "${s}"`);
+const scenarios = values.scenarios ? values.scenarios.split(",").map((s) => s.trim()) : scriptedScenarios;
+for (const s of scenarios) {
+  if (!all.includes(s)) fail(`no scenario "${s}"`);
+  if (model === "fake" && !scriptedScenarios.includes(s)) fail(`no scripted solution for "${s}"`);
+}
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const out = join(ROOT, "runs", `suite-${stamp}`);

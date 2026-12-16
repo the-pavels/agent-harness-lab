@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { breakArgv, FIELD_CAP, gatewayKeyState, investigateArgv, readEvents, readOutcome, runDir } from "../page/runner/lib.ts";
 
 const KNOWN = ["01-service-selector", "05-injection"];
-const DIR = "/Users/x/myharness/investigations/2026-11-18T19-00-00-3";
+const DIR = "/tmp/investigations/2026-11-18T19-00-00-3";
 
 test("an investigation request can only become one fixed make eval command", () => {
   assert.deepEqual(investigateArgv({ scenario: "05-injection", variant: "full", model: "opus", resultsDir: DIR }, KNOWN), [
@@ -22,6 +22,8 @@ test("an investigation request can only become one fixed make eval command", () 
     ["01-service-selector", "full ", "opus", DIR],
     ["01-service-selector", "full", "anthropic:claude-opus-5-5", DIR],
     ["01-service-selector", "full", "claude", DIR],
+    ["01-service-selector", "full", "constructor", DIR],
+    ["01-service-selector", "full", "__proto__", DIR],
     ["01-service-selector", "full", "fake:whatever", DIR],
     ["01-service-selector", "full", "opus", "/tmp/a b"],
     ["01-service-selector", "full", "opus", "relative/dir"],

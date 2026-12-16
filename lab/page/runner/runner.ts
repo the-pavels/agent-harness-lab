@@ -21,11 +21,12 @@
 //
 // Run with `make runner` and leave it in a terminal.
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { constants } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { scriptedScenarios } from "../../scenarios/solutions.ts";
 import {
   breakArgv,
   gatewayKeyState,
@@ -79,10 +80,8 @@ type Job = {
   state: "running" | "ready" | "failed";
   started: number;
   finished: number | null;
-  exit_code: number | null;
   phase: string | null;
   phases: Phase[];
-  last_line: string;
   error: string | null;
   log: string[];
   killed?: string;
@@ -98,11 +97,11 @@ let child: ChildProcess | null = null; // its process, while running
 // time in seconds), so a page left open never mistakes a new job for an old one.
 let nextId = Math.floor(Date.now() / 1000);
 
-/** id, title and alert of every scenario folder. Never the answer key. */
+/** Show scenarios that support all model choices. Never serve the answer key. */
 function scenarios(): Scenario[] {
   const base = join(ROOT, "lab", "scenarios");
   const out: Scenario[] = [];
-  for (const name of readdirSync(base).sort()) {
+  for (const name of scriptedScenarios) {
     const folder = join(base, name);
     if (!SAFE_ID.test(name) || !existsSync(join(folder, "kustomization.yaml"))) continue;
     let title = name;
@@ -144,16 +143,10 @@ function modelAvailable(model: ModelChoice): boolean {
   return gateway.sandbox && (model === "scripted" || gateway.key === "loaded");
 }
 
-function unavailable(model: ModelChoice): string {
-  if (!gateway.sandbox) return "The sandbox isn't running: run make sandbox";
-  return model === "scripted" ? "unavailable" : "Claude needs the API key: add it to .env and run make sandbox";
-}
-
 function statusView(): Record<string, unknown> {
   void refreshGateway();
   return {
     sandbox: gateway.sandbox,
-    key: gateway.key === "loaded",
     models: Object.entries(MODEL_NAMES).map(([id, name]) => ({ id, name, available: modelAvailable(id as ModelChoice) })),
   };
 }
@@ -212,7 +205,6 @@ function run(j: Job, argv: Argv): void {
     if (!line) return;
     j.log.push(line);
     if (j.log.length > 300) j.log.shift();
-    j.last_line = line;
     const lowered = line.toLowerCase();
     const hit = PHASES.find(([fragment]) => lowered.includes(fragment));
     if (hit && j.action !== "investigate") setPhase(j, hit[1]);
@@ -225,7 +217,6 @@ function run(j: Job, argv: Argv): void {
   proc.on("close", (code, signal) => {
     clearTimeout(timer);
     child = null;
-    j.exit_code = code ?? (signal ? -constants.signals[signal] : null);
     if (j.action === "investigate") {
       // make eval exits 1 when the answer fails its grade: that's a finished
       // investigation. Without a result, the harness never got to the end.
@@ -255,7 +246,8 @@ function start(action: Job["action"], scenario: string | null = null, plan?: Pla
     title = known.find((s) => s.id === scenario)!.title;
   } else if (action === "investigate") {
     if (!plan) return "no plan";
-    if (!modelAvailable(plan.model)) return unavailable(plan.model);
+    if (!gateway.sandbox) return "The sandbox isn't running: run make sandbox";
+    if (!modelAvailable(plan.model)) return "Claude needs the API key: add it to .env and run make sandbox";
     const stamp = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
     resultsDir = join(INVESTIGATIONS, `${stamp}-${nextId}`);
     argv = investigateArgv({ scenario: scenario ?? "", variant: plan.variant, model: plan.model, resultsDir }, ids);
@@ -275,10 +267,8 @@ function start(action: Job["action"], scenario: string | null = null, plan?: Pla
     state: "running",
     started: now(),
     finished: null,
-    exit_code: null,
     phase: null,
     phases: [],
-    last_line: "",
     error: null,
     log: [],
     ...(action === "investigate" ? { plan, resultsDir } : {}),
@@ -298,13 +288,13 @@ function planView(plan: Plan | undefined): Record<string, unknown> | null {
 
 function jobView(j: Job | null = job): Record<string, unknown> | null {
   if (!j) return null;
-  const { log, killed: _killed, resultsDir, plan, ...view } = j;
+  const { log: _log, killed: _killed, resultsDir, plan, ...view } = j;
   if (j.action === "investigate" && j.state === "running" && resultsDir) {
     const run = runDir(resultsDir);
     if (run && existsSync(join(run, "transcript.jsonl"))) setPhase(j, "Investigating");
     view.phase = j.phase;
   }
-  return { ...view, phases: j.phases.map((p) => ({ ...p })), log_tail: log.slice(-25), plan: planView(plan) };
+  return { ...view, plan: planView(plan) };
 }
 
 function investigationView(since: number): Record<string, unknown> | null {
@@ -355,13 +345,6 @@ async function readBody(req: IncomingMessage, limit = 4096): Promise<string> {
   return body;
 }
 
-function parsePlan(value: unknown): Plan | null | "invalid" {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== "object") return "invalid";
-  const { variant, model } = value as { variant?: unknown; model?: unknown };
-  return isVariant(variant) && isModelChoice(model) ? { variant, model } : "invalid";
-}
-
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const origin = guard(req, res);
   if (!origin) return;
@@ -403,10 +386,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (path === "/api/run") {
     error = start("break", String(body.scenario ?? ""));
   } else if (path === "/api/investigate") {
-    const plan = parsePlan(body);
-    if (!plan || plan === "invalid") return send(res, 400, { error: "invalid investigation settings" }, origin);
+    const { variant, model } = body;
+    if (!isVariant(variant) || !isModelChoice(model)) return send(res, 400, { error: "invalid investigation settings" }, origin);
     await refreshGateway();
-    error = start("investigate", String(body.scenario ?? ""), plan);
+    error = start("investigate", String(body.scenario ?? ""), { variant, model });
   } else if (path === "/api/reset") {
     error = start("reset");
   } else if (path === "/api/cancel") {

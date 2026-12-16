@@ -14,15 +14,16 @@
 #   .kube/investigator.yaml  the agent: read-only ServiceAccount, namespace shop
 # Nothing here reads or writes ~/.kube/config.
 #
-#   make check      type-check everything and run the tests (no cluster needed)
-#   make demo       cluster + shop + investigator + topology page at http://127.0.0.1:8090
-#   make sandbox    the harness's container network and egress proxy
-#   make runner     lets the page set up scenarios and start investigations
-#   make alerts     print the shop's alerts as they fire and resolve
-#   make eval SCENARIO=01-service-selector MODEL=fake:01-service-selector
-#   make suite MODEL=anthropic:claude-opus-5-5   every scenario, both harnesses, the results table
+#   make check          type-check everything, run all tests and offline report checks (no cluster needed)
+#   make report-checks  reproduce the swapped-field and checkout report checks offline
+#   make demo           cluster + shop + investigator + topology page at http://127.0.0.1:8090
+#   make sandbox        the harness's container network and egress proxy
+#   make runner         lets the topology page set up scenarios and start investigations
+#   make alerts         print the shop's alerts as they fire and resolve
+#   make eval SCENARIO=01-service-selector
+#   make suite MODEL=fake TRIALS=1
 
-.DEFAULT_GOAL := demo
+.DEFAULT_GOAL := check
 
 K3S_VERSION := v1.36.4
 CLUSTER     := harness
@@ -46,7 +47,10 @@ PROBE_AGENT  := k3d-$(CLUSTER)-agent-0
 export KUBECONFIG := $(ADMIN_KUBECONFIG)
 export KUBECTL INVESTIGATOR_KUBECONFIG SANDBOX_KUBECONFIG
 
-.PHONY: demo check boundaries
+.PHONY: report-checks demo check boundaries
+
+report-checks: node_modules
+	node lab/report-checks/check-reports.ts
 
 demo: cluster investigator app viz
 
@@ -55,7 +59,7 @@ node_modules: package.json package-lock.json
 	npm ci
 	touch node_modules
 
-check: node_modules boundaries
+check: node_modules boundaries report-checks
 	node_modules/.bin/tsc -p .
 	node --test 'harness/tests/**/*.test.ts' 'service/tests/**/*.test.ts' 'lab/tests/**/*.test.ts'
 

@@ -16,17 +16,18 @@ export const SHOP: Workload[] = [
   { kind: "StatefulSet", name: "redis", desired: 1, ready: 1 },
 ];
 
-export const broken = (name: string, ready = 0): Workload[] => SHOP.map((w) => (w.name === name ? { ...w, ready } : w));
+export const broken = (name: string): Workload[] => SHOP.map((w) => (w.name === name ? { ...w, ready: 0 } : w));
 
 /** Both frontend pods' counters after `step` samples, each pod serving `ok` and `failed` responses per sample. */
-export function frontend(step: number, ok: number, failed: number, code = "502"): Scrape[] {
-  return ["frontend-a", "frontend-b"].map((pod) => ({ pod, responses: { "200": ok * step, [code]: failed * step } }));
+export function frontend(step: number, ok: number, failed: number): Scrape[] {
+  return ["frontend-a", "frontend-b"].map((pod) => ({ pod, responses: { "200": ok * step, "502": failed * step } }));
 }
 
 export type Timed = { alert: Alert; s: number };
 
 /** Feed `count` samples, one every STEP, and return the alerts with the second each appeared at. */
-export function run(count: number, at: (step: number) => Omit<Sample, "at" | "namespace">, engine = new Engine()): Timed[] {
+export function run(count: number, at: (step: number) => Omit<Sample, "at" | "namespace">): Timed[] {
+  const engine = new Engine();
   const out: Timed[] = [];
   for (let i = 0; i < count; i++) {
     for (const alert of engine.step({ at: T0 + i * STEP, namespace: "shop", ...at(i) })) out.push({ alert, s: (i * STEP) / 1000 });

@@ -17,9 +17,9 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const KUBECTL = join(ROOT, "bin/kubectl");
 const KUBECONFIG = join(ROOT, ".kube/admin.yaml");
 /** User-facing services whose request counters the rules read, by their pods' app label. */
-export const SCRAPED = ["frontend"];
+const SCRAPED = ["frontend"];
 const APP_PORT = 8080;
-export const INTERVAL_MS = 2000;
+const INTERVAL_MS = 2000;
 
 const run = promisify(execFile);
 
@@ -33,7 +33,7 @@ async function kubectl(args: string[]): Promise<string> {
 }
 
 /** One sample: every workload's ready count, and the request counters of each scraped service's pods. */
-export async function collect(namespace: string): Promise<Sample> {
+async function collect(namespace: string): Promise<Sample> {
   const at = Date.now();
   const list = JSON.parse(await kubectl(["-n", namespace, "get", "deployments,statefulsets", "-o", "json"]));
   const scrapes: Record<string, Scrape[]> = {};

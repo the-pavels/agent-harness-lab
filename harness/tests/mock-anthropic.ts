@@ -27,9 +27,9 @@ type Json = Record<string, unknown>;
 type Block = Json & { type: string };
 type ApiMessage = { role: string; content: string | Block[] };
 
-export type Injected = { status: number; body: unknown; headers?: Record<string, string> } | { refusal: { category: string; explanation: string } };
+type Injected = { status: number; body: unknown; headers?: Record<string, string> } | { refusal: { category: string; explanation: string } };
 
-export type MockOptions = {
+type MockOptions = {
   steps: ScriptStep[];
   expectKey: string;
   log?: (line: string) => void;

@@ -17,17 +17,6 @@ export const DEFAULT_LIMITS: Limits = {
   maxSubmitAttempts: 3,
 };
 
-// For the bare-no-budget variant (variants.ts): limits far enough out that a
-// run ends when the model decides to, and close enough that a run that never
-// decides still ends. A run that reaches one is reported as such.
-export const BACKSTOP_LIMITS: Limits = {
-  maxToolCalls: 60,
-  maxModelTurns: 60,
-  maxSeconds: 900,
-  maxTokens: 2_000_000,
-  maxSubmitAttempts: DEFAULT_LIMITS.maxSubmitAttempts,
-};
-
 export class Budget {
   readonly limits: Limits;
   private readonly now: () => number;

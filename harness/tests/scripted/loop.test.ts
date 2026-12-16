@@ -7,7 +7,7 @@ import { lastToolResult, ScriptedModel, type ScriptStep } from "../../fake.ts";
 import type { ExecResult, Kubectl } from "../../kubectl.ts";
 import { checkEvidence } from "../../gate.ts";
 import { investigate, type Verifier } from "../../loop.ts";
-import { compactTools, passthroughTools, submitSpec, type ToolSet } from "../../tools.ts";
+import { compactTools, passthroughTools, SUBMIT_SPEC, type ToolSet } from "../../tools.ts";
 import { memoryLog } from "../../transcript.ts";
 
 const POD_LIST = "NAME              READY   STATUS             RESTARTS   AGE\ncheckout-6c9-abc  0/1     ImagePullBackOff   0          40s";
@@ -349,12 +349,10 @@ test("enforced gate: the call_id line isn't evidence, and neither is text the mo
 test("a variant's name and submit tool reach the transcript and the model", async () => {
   const model = new ScriptedModel("fake", [{ calls: [getPods] }, submitFromLast]);
   const transcript = memoryLog();
-  const submit = submitSpec({ strict: false, definitions: false });
   const result = await investigate({
     model,
-    tools: passthroughTools(fakeKubectl(), { redact: true }),
-    variant: "full-no-tools",
-    submit,
+    tools: passthroughTools(fakeKubectl()),
+    variant: "bare",
     system: "s",
     alert: "a",
     limits: DEFAULT_LIMITS,
@@ -362,7 +360,7 @@ test("a variant's name and submit tool reach the transcript and the model", asyn
     audit: memoryLog(),
   });
   assert.equal(result.outcome, "submitted");
-  assert.equal(transcript.events[0]?.variant, "full-no-tools");
-  assert.equal(model.requests[0]!.tools.at(-1), submit);
-  assert.deepEqual((transcript.events[0]?.tool_specs as unknown[]).at(-1), submit);
+  assert.equal(transcript.events[0]?.variant, "bare");
+  assert.equal(model.requests[0]!.tools.at(-1), SUBMIT_SPEC);
+  assert.deepEqual((transcript.events[0]?.tool_specs as unknown[]).at(-1), SUBMIT_SPEC);
 });

@@ -46,12 +46,12 @@ export type Raw = {
   events: EventObj[];
 };
 
-export type Health = "ok" | "unknown" | "warn" | "bad";
+type Health = "ok" | "unknown" | "warn" | "bad";
 const SEVERITY: Record<Health, number> = { ok: 0, unknown: 1, warn: 2, bad: 3 };
 const TRANSIENT = new Set(["ContainerCreating", "PodInitializing"]);
-export const DEPENDS_ON = "shop.test/depends-on";
+const DEPENDS_ON = "shop.test/depends-on";
 
-export type PodView = {
+type PodView = {
   name: string;
   node: string | null;
   ready: boolean;
@@ -61,9 +61,9 @@ export type PodView = {
   message: string;
   last_exit: string | null;
 };
-export type ServiceView = { name: string; ports: (number | null)[]; selector: Labels; selects_workload: boolean; ready_endpoints: number };
-export type ClaimView = { name: string; phase: string; storage_class: string | null };
-export type WorkloadView = {
+type ServiceView = { name: string; ports: (number | null)[]; selector: Labels; selects_workload: boolean; ready_endpoints: number };
+type ClaimView = { name: string; phase: string; storage_class: string | null };
+type WorkloadView = {
   name: string;
   kind: string;
   desired: number;
@@ -76,9 +76,9 @@ export type WorkloadView = {
   services: ServiceView[];
   claims: ClaimView[];
 };
-export type EdgeView = { from: string; to: string; state: "ok" | "bad"; label: string };
-export type EventView = { time: string | null; kind: string | null; object: string | null; reason: string | null; message: string; count: number; workload: string | null };
-export type Model = { workloads: WorkloadView[]; edges: EdgeView[]; events: EventView[] };
+type EdgeView = { from: string; to: string; state: "ok" | "bad"; label: string };
+type EventView = { time: string | null; kind: string | null; object: string | null; reason: string | null; message: string; count: number; workload: string | null };
+type Model = { workloads: WorkloadView[]; edges: EdgeView[]; events: EventView[] };
 
 /** Code-point order, the same in every locale (not localeCompare). */
 const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -88,7 +88,7 @@ function matches(selector: Labels, labels: Labels): boolean {
   return keys.length > 0 && keys.every((k) => labels[k] === selector[k]);
 }
 
-export function podView(p: Pod): PodView {
+function podView(p: Pod): PodView {
   const meta = p.metadata;
   const status = p.status ?? {};
   const containers = status.containerStatuses ?? [];
@@ -131,7 +131,7 @@ export function podView(p: Pod): PodView {
 }
 
 /** Health and reason for one workload. */
-export function summarize(desired: number, ready: number, pods: PodView[], services: ServiceView[], claims: ClaimView[]): [Health, string] {
+function summarize(desired: number, ready: number, pods: PodView[], services: ServiceView[], claims: ClaimView[]): [Health, string] {
   if (desired === 0) return ["unknown", "scaled to 0"];
   const problems: [Health, string][] = [];
   for (const c of claims) {
@@ -221,7 +221,7 @@ function workloadView(obj: Workload, kind: string, raw: Raw, readyEndpoints: Map
 }
 
 /** Best-effort: which workload an event's object belongs to (pod, ReplicaSet, PVC...). */
-export function ownerOf(objectName: string, workloadNames: string[]): string | null {
+function ownerOf(objectName: string, workloadNames: string[]): string | null {
   let best: string | null = null;
   for (const n of workloadNames) {
     if (objectName === n || objectName.startsWith(`${n}-`) || objectName.includes(`-${n}-`)) {

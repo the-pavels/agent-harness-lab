@@ -25,10 +25,9 @@ export type Sample = {
   scrapes: Record<string, Scrape[]>;
 };
 
-export type Condition = { labels: Record<string, string>; summary: string };
+type Condition = { labels: Record<string, string>; summary: string };
 
-export type Rule = {
-  name: string;
+type Rule = {
   /** How long a condition must hold before its alert fires. */
   forMs: number;
   /** The conditions that hold at the newest sample. History is oldest first and ends with it. */
@@ -48,8 +47,7 @@ export type Alert = {
 /** Alertmanager's endsAt for an alert that is still firing. */
 export const STILL_FIRING = "0001-01-01T00:00:00Z";
 
-export const workloadNotReady: Rule = {
-  name: "WorkloadNotReady",
+const workloadNotReady: Rule = {
   forMs: 30_000,
   evaluate(history) {
     const s = history.at(-1);
@@ -63,23 +61,20 @@ export const workloadNotReady: Rule = {
   },
 };
 
-/** The error share is measured over this window... */
-export const ERROR_WINDOW_MS = 60_000;
-/** ...once a pod has been scraped for at least this long in it. */
-export const MIN_SPAN_MS = 30_000;
+/** Look back one minute and count pods with at least 30 seconds of samples. */
+const ERROR_WINDOW_MS = 60_000;
+const MIN_SPAN_MS = 30_000;
 /** Fewer requests than this in the window say nothing about the error share. */
-export const MIN_REQUESTS = 10;
+const MIN_REQUESTS = 10;
 
-export const highErrorRate: Rule = {
-  name: "HighErrorRate",
+const highErrorRate: Rule = {
   forMs: 30_000,
   evaluate(history) {
     const last = history.at(-1);
     if (!last) return [];
-    const window = history.filter((s) => s.at >= last.at - ERROR_WINDOW_MS);
     const out: Condition[] = [];
     for (const service of Object.keys(last.scrapes).sort()) {
-      const served = increases(window, service);
+      const served = increases(history, service);
       const total = sum(Object.values(served));
       if (total < MIN_REQUESTS) continue;
       const errors = Object.entries(served).filter(([code, n]) => code.startsWith("5") && n > 0);
@@ -95,7 +90,7 @@ export const highErrorRate: Rule = {
   },
 };
 
-export const RULES: readonly Rule[] = [workloadNotReady, highErrorRate];
+const RULES = [workloadNotReady, highErrorRate];
 
 const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
 
@@ -146,22 +141,14 @@ type Active = { condition: Condition; firedAt: number | null; activeAt: number }
 export class Engine {
   private history: Sample[] = [];
   private readonly active = new Map<string, Active>();
-  private readonly rules: readonly Rule[];
-  /** Samples kept for the rules: at least the longest window. */
-  private readonly keepMs: number;
-
-  constructor(rules: readonly Rule[] = RULES, keepMs = 2 * ERROR_WINDOW_MS) {
-    this.rules = rules;
-    this.keepMs = keepMs;
-  }
 
   /** Evaluate every rule at this sample. Returns the alerts that fired or resolved at it. */
   step(sample: Sample): Alert[] {
     this.history.push(sample);
-    this.history = this.history.filter((s) => s.at >= sample.at - this.keepMs);
+    this.history = this.history.filter((s) => s.at >= sample.at - ERROR_WINDOW_MS);
     const out: Alert[] = [];
     const holding = new Set<string>();
-    for (const rule of this.rules) {
+    for (const rule of RULES) {
       for (const condition of rule.evaluate(this.history)) {
         const fp = fingerprint(condition.labels);
         holding.add(fp);

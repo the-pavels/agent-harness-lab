@@ -23,7 +23,7 @@
 // The four tools never print that layout; the passthrough can.
 // Pure, so it's unit-tested without a cluster.
 
-export const REDACTED = "[redacted]";
+const REDACTED = "[redacted]";
 
 const URL_PASSWORD = /\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@"'<>]*:)([^\s@/"'<>]+)@/gi;
 const KEY = String.raw`(?:[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|APIKEY|PRIVATE_KEY)[A-Z0-9_]*|password|passwd|secret|token|api_key|apikey)`;

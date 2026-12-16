@@ -65,12 +65,6 @@ last_exit() {
   k get pods -l app="$1" -o jsonpath='{range .items[*]}{.status.containerStatuses[*].lastState.terminated.reason}{"\n"}{end}' | grep -qx "$2"
 }
 
-# event REASON OBJECT_PREFIX: a Warning event with REASON on an object whose
-# name starts with OBJECT_PREFIX.
-event() {
-  k get events --field-selector type=Warning,reason="$1" -o jsonpath='{range .items[*]}{.involvedObject.name}{"\n"}{end}' | grep -q "^$2"
-}
-
 # no_endpoints SERVICE: the Service has no ready endpoints while it exists.
 no_endpoints() {
   k get service "$1" >/dev/null &&

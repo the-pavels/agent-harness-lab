@@ -63,7 +63,7 @@ type Event = {
   metadata?: { creationTimestamp?: string };
 };
 
-export function age(ms: number): string {
+function age(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   if (s < 120) return `${s}s`;
   if (s < 7200) return `${Math.round(s / 60)}m`;

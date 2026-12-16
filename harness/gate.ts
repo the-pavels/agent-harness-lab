@@ -20,7 +20,7 @@
 import type { Diagnosis } from "./diagnosis.ts";
 import type { Evidence } from "./loop.ts";
 
-export const MIN_QUOTE = 8;
+const MIN_QUOTE = 8;
 
 export function checkEvidence(d: Diagnosis, evidence: Evidence): string[] {
   const problems: string[] = [];
